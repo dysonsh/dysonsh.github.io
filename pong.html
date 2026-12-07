@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b20">
+  <title>Space Pong | Orbit Arcade</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #090b20;
+      --panel: #151832;
+      --line: #39416e;
+      --white: #f4f1ff;
+      --muted: #a7afd8;
+      --cyan: #66f6e2;
+      --pink: #ff72bd;
+      --yellow: #ffe66d;
+      --purple: #a994ff;
+      --pixel: "Courier New", Courier, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px 18px 36px;
+      color: var(--white);
+      font-family: var(--pixel);
+      background-color: var(--ink);
+      background-image:
+        radial-gradient(ellipse at 14% 28%, rgba(255,74,190,.25), transparent 34%),
+        radial-gradient(ellipse at 84% 42%, rgba(133,71,255,.3), transparent 38%),
+        radial-gradient(ellipse at 46% 88%, rgba(203,67,255,.18), transparent 34%),
+        radial-gradient(1px 1px at 8% 18%, #fff 99%, transparent),
+        radial-gradient(2px 2px at 22% 72%, var(--cyan) 99%, transparent),
+        radial-gradient(1px 1px at 67% 13%, var(--pink) 99%, transparent),
+        radial-gradient(1px 1px at 93% 27%, var(--yellow) 99%, transparent);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 290px 240px, 290px 240px, 290px 240px, 290px 240px;
+      background-attachment: fixed;
+    }
+    button, a { font: inherit; }
+    .shell { width: min(100%, 900px); margin: 0 auto; }
+    .topline { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:22px; color:var(--muted); font-size:11px; letter-spacing:2px; text-transform:uppercase; }
+    .brand { color:var(--cyan); text-decoration:none; }
+    .brand:hover, .brand:focus-visible { color:var(--white); }
+    .status { display:flex; align-items:center; gap:8px; }
+    .status::before { width:7px; height:7px; content:""; background:var(--yellow); box-shadow:0 0 10px var(--yellow); }
+    header { text-align:center; margin: 0 0 22px; }
+    .eyebrow { margin:0 0 10px; color:var(--cyan); font-size:11px; letter-spacing:4px; text-transform:uppercase; }
+    h1 { margin:0; font-size:clamp(34px, 8vw, 58px); line-height:1; letter-spacing:-2px; text-shadow:4px 4px 0 #8457c9, 7px 7px 0 #10122b; }
+    .subtitle { margin:14px 0 0; color:var(--muted); font-size:12px; line-height:1.7; }
+    .cabinet { padding:clamp(12px, 3vw, 24px); border:4px solid #576294; background:linear-gradient(145deg, rgba(36,40,88,.96), rgba(21,25,51,.97) 60%, rgba(53,32,77,.96)); box-shadow:8px 8px 0 #050611, inset 0 0 0 4px rgba(255,255,255,.04); }
+    .scoreboard { display:flex; align-items:center; justify-content:center; gap:clamp(20px, 8vw, 80px); margin:2px 0 16px; text-align:center; }
+    .score-label { display:block; margin-bottom:6px; color:var(--muted); font-size:10px; letter-spacing:2px; }
+    .score { min-width:48px; color:var(--cyan); font-size:clamp(28px, 6vw, 42px); text-shadow:0 0 14px rgba(102,246,226,.45); }
+    .score.opponent { color:var(--pink); text-shadow:0 0 14px rgba(255,114,189,.4); }
+    .versus { color:var(--purple); font-size:12px; }
+    .arena-wrap { position:relative; border:3px solid #62698e; background:#090d22; box-shadow:inset 0 0 28px rgba(102,246,226,.08); }
+    canvas { display:block; width:100%; aspect-ratio: 16 / 9; image-rendering:pixelated; touch-action:none; }
+    .overlay { position:absolute; inset:0; display:grid; place-items:center; padding:16px; background:rgba(9,11,32,.72); text-align:center; }
+    .overlay[hidden] { display:none; }
+    .overlay-panel { max-width:440px; }
+    .overlay h2 { margin:0 0 10px; color:var(--yellow); font-size:clamp(19px, 4vw, 28px); text-shadow:3px 3px 0 #8457c9; }
+    .overlay p { margin:0 0 16px; color:var(--white); font-size:12px; line-height:1.7; }
+    .arcade-button { border:2px solid var(--cyan); padding:11px 18px; color:var(--cyan); background:#152b3c; cursor:pointer; font-size:11px; letter-spacing:1px; text-transform:uppercase; box-shadow:3px 3px 0 #060914; }
+    .arcade-button:hover, .arcade-button:focus-visible { color:var(--ink); background:var(--cyan); outline:2px solid var(--white); outline-offset:3px; }
+    .game-controls { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-top:16px; color:var(--muted); font-size:10px; line-height:1.7; }
+    .game-controls p { margin:0; }
+    .game-controls strong { color:var(--white); }
+    .action-row { display:flex; gap:10px; flex-shrink:0; }
+    .small-button { border:1px solid var(--line); padding:8px 10px; color:var(--white); background:rgba(9,11,32,.55); cursor:pointer; font-size:10px; }
+    .small-button:hover, .small-button:focus-visible { border-color:var(--cyan); color:var(--cyan); outline:none; }
+    footer { display:flex; justify-content:space-between; gap:12px; margin-top:28px; padding-top:14px; border-top:2px dashed #343b67; color:#858db8; font-size:10px; letter-spacing:1px; }
+    footer span:last-child { color:var(--pink); }
+    @media (max-width:560px) {
+      body { padding:18px 12px 28px; }
+      .topline { font-size:9px; letter-spacing:1px; }
+      .game-controls { align-items:flex-start; flex-direction:column; }
+      .action-row { width:100%; }
+      .small-button { flex:1; }
+      footer { flex-direction:column; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior:auto !important; transition-duration:.01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="topline">
+      <a class="brand" href="index.html">✦ Cosmic Coin-Op</a>
+      <span class="status">1 player // ready</span>
+    </div>
+    <header>
+      <p class="eyebrow">Mission 01 // Energy orb defense</p>
+      <h1>SPACE PONG</h1>
+      <p class="subtitle">Hold your sector. Outlast the cosmic computer. First to 7 wins!</p>
+    </header>
+    <section class="cabinet" aria-label="Space Pong game">
+      <div class="scoreboard" aria-live="polite" aria-label="Score">
+        <div><span class="score-label">YOU // CYAN</span><span class="score" id="player-score">0</span></div>
+        <span class="versus">VS</span>
+        <div><span class="score-label">CPU // PINK</span><span class="score opponent" id="cpu-score">0</span></div>
+      </div>
+      <div class="arena-wrap">
+        <canvas id="game" width="800" height="450" aria-label="Space Pong playfield. Move your paddle with W and S or the up and down arrow keys. On touch screens, drag on the playfield."></canvas>
+        <div class="overlay" id="overlay">
+          <div class="overlay-panel">
+            <h2 id="overlay-title">READY, PILOT?</h2>
+            <p id="overlay-copy">Move with <strong>W / S</strong> or <strong>↑ / ↓</strong>. On touch, drag your paddle up and down.<br>First to 7 points claims the galaxy!</p>
+            <button class="arcade-button" id="start-button" type="button">▶ &nbsp; Start mission</button>
+          </div>
+        </div>
+      </div>
+      <div class="game-controls">
+        <p><strong>MOVE:</strong> W / S or ↑ / ↓ &nbsp; <strong>PAUSE:</strong> P &nbsp; <strong>TOUCH:</strong> drag on field</p>
+        <div class="action-row">
+          <button class="small-button" id="pause-button" type="button">Ⅱ &nbsp; Pause</button>
+          <button class="small-button" id="restart-button" type="button">↻ &nbsp; Restart</button>
+        </div>
+      </div>
+    </section>
+    <footer><span>© 198X–∞ ORBIT ARCADE</span><span>MADE OF PIXELS & STARDUST</span></footer>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const overlay = document.getElementById('overlay');
+      const overlayTitle = document.getElementById('overlay-title');
+      const overlayCopy = document.getElementById('overlay-copy');
+      const startButton = document.getElementById('start-button');
+      const playerScoreNode = document.getElementById('player-score');
+      const cpuScoreNode = document.getElementById('cpu-score');
+      const W = canvas.width, H = canvas.height;
+      const paddle = { w: 13, h: 92, margin: 28, speed: 440 };
+      const ball = { x: W / 2, y: H / 2, r: 9, vx: 0, vy: 0, speed: 360 };
+      const player = { y: H / 2 - paddle.h / 2 };
+      const cpu = { y: H / 2 - paddle.h / 2 };
+      const keys = new Set();
+      const stars = Array.from({ length: 55 }, (_, i) => ({ x: (i * 137 + 41) % W, y: (i * 79 + 23) % H, r: i % 9 === 0 ? 2 : 1, color: i % 5 === 0 ? '#66f6e2' : i % 7 === 0 ? '#ff72bd' : '#a7afd8' }));
+      let playerScore = 0, cpuScore = 0, running = false, paused = false, gameOver = false;
+      let lastTime = 0, touchActive = false;
+
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#090d22'; ctx.fillRect(0, 0, W, H);
+        for (const star of stars) { ctx.globalAlpha = .45 + ((star.x + star.y) % 4) * .12; ctx.fillStyle = star.color; ctx.fillRect(star.x, star.y, star.r, star.r); }
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([9, 12]); ctx.strokeStyle = 'rgba(167,175,216,.45)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(W / 2, 18); ctx.lineTo(W / 2, H - 18); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#66f6e2'; ctx.shadowColor = '#66f6e2'; ctx.shadowBlur = 16;
+        ctx.fillRect(paddle.margin, player.y, paddle.w, paddle.h);
+        ctx.fillStyle = '#ff72bd'; ctx.shadowColor = '#ff72bd';
+        ctx.fillRect(W - paddle.margin - paddle.w, cpu.y, paddle.w, paddle.h);
+        ctx.fillStyle = '#ffe66d'; ctx.shadowColor = '#ffe66d'; ctx.shadowBlur = 20;
+        ctx.fillRect(Math.round(ball.x - ball.r), Math.round(ball.y - ball.r), ball.r * 2, ball.r * 2);
+        ctx.shadowBlur = 0;
+      }
+      function updateScore() {
+        playerScoreNode.textContent = playerScore;
+        cpuScoreNode.textContent = cpuScore;
+      }
+      function resetBall(direction) {
+        ball.x = W / 2; ball.y = H / 2;
+        ball.speed = 360 + (playerScore + cpuScore) * 12;
+        const angle = (Math.random() * .7 - .35);
+        ball.vx = Math.cos(angle) * ball.speed * direction;
+        ball.vy = Math.sin(angle) * ball.speed;
+      }
+      function startGame() {
+        if (gameOver) { playerScore = 0; cpuScore = 0; updateScore(); gameOver = false; }
+        paused = false; running = true; overlay.hidden = true;
+        if (!ball.vx && !ball.vy) resetBall(Math.random() < .5 ? -1 : 1);
+        lastTime = performance.now();
+      }
+      function showOverlay(title, copy, buttonText) {
+        overlayTitle.textContent = title;
+        overlayCopy.innerHTML = copy;
+        startButton.innerHTML = buttonText;
+        overlay.hidden = false;
+        startButton.focus();
+      }
+      function finishRound(scorer) {
+        if (scorer === 'player') playerScore++; else cpuScore++;
+        updateScore();
+        if (playerScore >= 7 || cpuScore >= 7) {
+          running = false; gameOver = true;
+          const won = playerScore >= 7;
+          showOverlay(won ? 'SECTOR SECURED!' : 'SIGNAL LOST!', won ? 'You outplayed the cosmic computer and saved your sector!' : 'The CPU took this round. Ready for another flight?', '↻ &nbsp; Play again');
+          return;
+        }
+        resetBall(scorer === 'player' ? -1 : 1);
+      }
+      function update(dt) {
+        const direction = (keys.has('ArrowDown') || keys.has('s') || keys.has('S') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') || keys.has('W') ? 1 : 0);
+        player.y = Math.max(0, Math.min(H - paddle.h, player.y + direction * paddle.speed * dt));
+        const cpuTarget = ball.y - paddle.h / 2;
+        cpu.y += Math.max(-300 * dt, Math.min(300 * dt, cpuTarget - cpu.y));
+        cpu.y = Math.max(0, Math.min(H - paddle.h, cpu.y));
+        ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+        if (ball.y - ball.r < 0 || ball.y + ball.r > H) { ball.y = Math.max(ball.r, Math.min(H - ball.r, ball.y)); ball.vy *= -1; }
+        const playerX = paddle.margin + paddle.w;
+        if (ball.vx < 0 && ball.x - ball.r <= playerX && ball.x > paddle.margin && ball.y >= player.y - ball.r && ball.y <= player.y + paddle.h + ball.r) {
+          ball.x = playerX + ball.r; ball.speed = Math.min(ball.speed + 18, 650);
+          const hit = (ball.y - (player.y + paddle.h / 2)) / (paddle.h / 2);
+          const angle = hit * .95; ball.vx = Math.cos(angle) * ball.speed; ball.vy = Math.sin(angle) * ball.speed;
+        }
+        const cpuX = W - paddle.margin - paddle.w;
+        if (ball.vx > 0 && ball.x + ball.r >= cpuX && ball.x < W - paddle.margin && ball.y >= cpu.y - ball.r && ball.y <= cpu.y + paddle.h + ball.r) {
+          ball.x = cpuX - ball.r; ball.speed = Math.min(ball.speed + 18, 650);
+          const hit = (ball.y - (cpu.y + paddle.h / 2)) / (paddle.h / 2);
+          const angle = hit * .95; ball.vx = -Math.cos(angle) * ball.speed; ball.vy = Math.sin(angle) * ball.speed;
+        }
+        if (ball.x < 0) finishRound('cpu');
+        else if (ball.x > W) finishRound('player');
+      }
+      function loop(time) {
+        const dt = Math.min((time - lastTime) / 1000 || 0, .03);
+        lastTime = time;
+        if (running && !paused) update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+      function togglePause() {
+        if (gameOver) return;
+        if (!running) { startGame(); return; }
+        paused = !paused;
+        if (paused) showOverlay('MISSION PAUSED', 'Take a breather, pilot. Your sector is waiting.', '▶ &nbsp; Resume mission');
+        else { overlay.hidden = true; lastTime = performance.now(); }
+      }
+      function moveToPointer(event) {
+        const rect = canvas.getBoundingClientRect();
+        player.y = Math.max(0, Math.min(H - paddle.h, ((event.clientY - rect.top) / rect.height) * H - paddle.h / 2));
+      }
+      startButton.addEventListener('click', startGame);
+      document.getElementById('pause-button').addEventListener('click', togglePause);
+      document.getElementById('restart-button').addEventListener('click', () => {
+        playerScore = 0; cpuScore = 0; updateScore(); gameOver = false; paused = false; running = true;
+        player.y = cpu.y = H / 2 - paddle.h / 2; resetBall(Math.random() < .5 ? -1 : 1); overlay.hidden = true; lastTime = performance.now();
+      });
+      window.addEventListener('keydown', event => {
+        if (['ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
+        keys.add(event.key);
+        if (event.key.toLowerCase() === 'p' && !event.repeat) togglePause();
+        if (event.key === ' ' && !event.repeat && (!running || paused)) startGame();
+      });
+      window.addEventListener('keyup', event => keys.delete(event.key));
+      canvas.addEventListener('pointerdown', event => { touchActive = true; canvas.setPointerCapture(event.pointerId); moveToPointer(event); if (!running || paused) startGame(); });
+      canvas.addEventListener('pointermove', event => { if (touchActive) moveToPointer(event); });
+      canvas.addEventListener('pointerup', () => { touchActive = false; });
+      canvas.addEventListener('pointercancel', () => { touchActive = false; });
+      draw(); requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
