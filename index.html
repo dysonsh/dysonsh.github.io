@@ -1,1 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b20">
+  <title>Orbit Arcade</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #090b20;
+      --panel: #151832;
+      --line: #39416e;
+      --white: #f4f1ff;
+      --muted: #a7afd8;
+      --cyan: #66f6e2;
+      --pink: #ff72bd;
+      --yellow: #ffe66d;
+      --purple: #a994ff;
+      --pixel: "Courier New", Courier, monospace;
+    }
 
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      background-color: var(--ink);
+      background-image:
+        radial-gradient(1px 1px at 8% 18%, #fff 99%, transparent),
+        radial-gradient(2px 2px at 22% 72%, var(--cyan) 99%, transparent),
+        radial-gradient(1px 1px at 41% 32%, #fff 99%, transparent),
+        radial-gradient(1px 1px at 67% 13%, var(--pink) 99%, transparent),
+        radial-gradient(2px 2px at 84% 61%, #fff 99%, transparent),
+        radial-gradient(1px 1px at 93% 27%, var(--yellow) 99%, transparent),
+        radial-gradient(1px 1px at 58% 84%, #fff 99%, transparent);
+      background-size: 290px 240px;
+      color: var(--white);
+      font-family: var(--pixel);
+      image-rendering: pixelated;
+    }
+
+    button { font: inherit; }
+
+    .page-shell {
+      width: min(100% - 36px, 1040px);
+      margin: 0 auto;
+      padding: 26px 0 42px;
+    }
+
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .brand { color: var(--cyan); }
+    .status { display: flex; align-items: center; gap: 8px; }
+    .status::before {
+      width: 7px;
+      height: 7px;
+      background: var(--yellow);
+      box-shadow: 0 0 10px var(--yellow);
+      content: "";
+    }
+
+    .banner {
+      position: relative;
+      min-height: 290px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      padding: 38px 20px;
+      border: 4px solid #576294;
+      background:
+        linear-gradient(180deg, transparent 70%, rgba(9, 11, 32, .7)),
+        repeating-linear-gradient(0deg, transparent 0 31px, rgba(102, 246, 226, .06) 32px 33px),
+        linear-gradient(145deg, #242858, #171933 58%, #35204d);
+      box-shadow: 8px 8px 0 #050611, inset 0 0 0 4px rgba(255,255,255,.04);
+      text-align: center;
+    }
+
+    .banner::before, .banner::after {
+      position: absolute;
+      z-index: 0;
+      content: "";
+      pointer-events: none;
+    }
+    .banner::before {
+      top: 38px;
+      left: 12%;
+      width: 28px;
+      height: 28px;
+      background: var(--yellow);
+      box-shadow: 7px 0 var(--yellow), 14px 0 var(--yellow), 0 7px var(--yellow), 7px 7px #fff3a6, 14px 7px var(--yellow), 7px 14px var(--yellow), 14px 14px var(--yellow), 7px 21px var(--yellow);
+      transform: scale(.7);
+      image-rendering: pixelated;
+    }
+    .banner::after {
+      right: 12%;
+      bottom: 42px;
+      width: 10px;
+      height: 10px;
+      background: var(--cyan);
+      box-shadow: 10px 0 var(--cyan), 20px 0 var(--cyan), 0 10px var(--cyan), 10px 10px #d5fff9, 20px 10px var(--cyan), 0 20px var(--cyan), 10px 20px var(--cyan), 20px 20px var(--cyan);
+    }
+
+    .banner-content { position: relative; z-index: 1; }
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--cyan);
+      font-size: 12px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      color: var(--white);
+      font-size: clamp(36px, 8vw, 72px);
+      line-height: 1;
+      letter-spacing: -3px;
+      text-shadow: 5px 5px 0 #8457c9, 9px 9px 0 #10122b;
+    }
+    .banner-copy {
+      margin: 24px auto 0;
+      color: #d3d5f3;
+      font-size: 13px;
+      line-height: 1.8;
+    }
+    .pixel-rule {
+      width: min(240px, 70%);
+      height: 8px;
+      margin: 27px auto 0;
+      background: repeating-linear-gradient(90deg, var(--pink) 0 12px, transparent 12px 18px, var(--cyan) 18px 30px, transparent 30px 36px);
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 45px 0 18px;
+    }
+    .section-heading h2 {
+      margin: 0;
+      font-size: clamp(17px, 3vw, 22px);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .section-heading p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: right;
+    }
+
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .game-card {
+      min-width: 0;
+      padding: 12px;
+      border: 3px solid var(--line);
+      background: rgba(21, 24, 50, .94);
+      box-shadow: 5px 5px 0 #050611;
+      transition: transform .16s ease, border-color .16s ease;
+    }
+    .game-card:hover { transform: translateY(-4px); border-color: var(--cyan); }
+    .game-art {
+      position: relative;
+      height: 145px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border: 2px solid #343b67;
+      background-color: #0c1028;
+      background-image: radial-gradient(1px 1px at 20% 30%, #fff 99%, transparent), radial-gradient(1px 1px at 72% 21%, #fff 99%, transparent), radial-gradient(1px 1px at 56% 78%, #8e9bff 99%, transparent);
+      background-size: 64px 58px;
+    }
+    .game-art::after {
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      color: rgba(255,255,255,.4);
+      font-size: 9px;
+      letter-spacing: 2px;
+      content: "INSERT COIN";
+    }
+    .art-pong { background-color: #11152c; }
+    .pong-paddle {
+      position: absolute;
+      width: 7px;
+      height: 45px;
+      background: var(--cyan);
+      box-shadow: 0 0 12px rgba(102,246,226,.5);
+    }
+    .pong-paddle.left { left: 22%; }
+    .pong-paddle.right { right: 22%; background: var(--pink); }
+    .pong-ball { width: 9px; height: 9px; background: var(--yellow); box-shadow: 0 0 12px var(--yellow); }
+    .pong-center { position: absolute; width: 2px; height: 90px; border-left: 2px dashed #62698e; }
+
+    .snake-board {
+      width: 112px;
+      height: 82px;
+      background-color: #10182a;
+      background-image: linear-gradient(rgba(102,246,226,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(102,246,226,.08) 1px, transparent 1px);
+      background-size: 14px 14px;
+    }
+    .snake-segment { position: absolute; width: 14px; height: 14px; background: var(--cyan); box-shadow: inset -3px -3px #30a99d; }
+    .snake-segment.s1 { margin: 0 0 0 -28px; }
+    .snake-segment.s2 { margin: 0 0 0 -14px; }
+    .snake-segment.s3 { margin: 14px 0 0 -28px; }
+    .snake-food { position: absolute; width: 9px; height: 9px; margin: -28px 0 0 28px; background: var(--pink); box-shadow: 0 0 9px var(--pink); }
+
+    .bird-scene { position: relative; width: 100%; height: 100%; }
+    .bird-pipe { position: absolute; right: 18%; width: 22px; background: #54d6a8; border: 3px solid #a6ffcc; }
+    .bird-pipe.top { top: 0; height: 40px; }
+    .bird-pipe.bottom { bottom: 0; height: 48px; }
+    .bird {
+      position: absolute;
+      top: 48%; left: 37%;
+      width: 25px; height: 19px;
+      background: var(--yellow);
+      border: 3px solid #fff3a6;
+      box-shadow: 5px 4px 0 #bb7e43;
+    }
+    .bird::after { position: absolute; top: 2px; right: -7px; width: 7px; height: 5px; background: var(--pink); content: ""; }
+
+    .game-info { padding: 14px 3px 3px; }
+    .game-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .game-title { margin: 0; font-size: 18px; }
+    .game-number { color: var(--muted); font-size: 10px; }
+    .game-description { min-height: 36px; margin: 9px 0 14px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .play-button {
+      width: 100%;
+      padding: 11px 8px;
+      border: 2px solid var(--cyan);
+      background: #152b3c;
+      color: var(--cyan);
+      cursor: pointer;
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      box-shadow: 3px 3px 0 #060914;
+    }
+    .play-button:hover, .play-button:focus-visible { background: var(--cyan); color: var(--ink); outline: none; }
+    .play-button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #060914; }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 40px;
+      padding-top: 15px;
+      border-top: 2px dashed #343b67;
+      color: #858db8;
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+    footer span:last-child { color: var(--pink); }
+
+    @media (max-width: 700px) {
+      .game-grid { grid-template-columns: 1fr; max-width: 430px; margin: 0 auto; }
+      .game-art { height: 165px; }
+      .game-description { min-height: 0; }
+      .section-heading { align-items: start; flex-direction: column; }
+      .section-heading p { text-align: left; }
+    }
+    @media (max-width: 420px) {
+      .page-shell { width: min(100% - 24px, 1040px); padding-top: 18px; }
+      .topline { font-size: 9px; letter-spacing: 1px; }
+      .banner { min-height: 260px; }
+      .banner::before { left: 5%; transform: scale(.55); }
+      .banner::after { right: 7%; transform: scale(.7); }
+      h1 { letter-spacing: -2px; }
+      footer { flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <div class="topline">
+      <span class="brand">✦ Cosmic Coin-Op</span>
+      <span class="status">Arcade online</span>
+    </div>
+
+    <header class="banner">
+      <div class="banner-content">
+        <p class="eyebrow">A tiny arcade in a galaxy far, far away</p>
+        <h1>ORBIT ARCADE</h1>
+        <p class="banner-copy">Pick a game. Chase a high score.<br>Save the universe from boredom.</p>
+        <div class="pixel-rule" aria-hidden="true"></div>
+      </div>
+    </header>
+
+    <section aria-labelledby="games-heading">
+      <div class="section-heading">
+        <h2 id="games-heading">Choose your game</h2>
+        <p>3 classic missions // 1 player</p>
+      </div>
+
+      <div class="game-grid">
+        <article class="game-card">
+          <div class="game-art art-pong" aria-hidden="true">
+            <span class="pong-paddle left"></span>
+            <span class="pong-center"></span>
+            <span class="pong-ball"></span>
+            <span class="pong-paddle right"></span>
+          </div>
+          <div class="game-info">
+            <div class="game-title-row"><h3 class="game-title">Space Pong</h3><span class="game-number">01</span></div>
+            <p class="game-description">Bounce the energy orb. Don't let it escape your sector!</p>
+            <button class="play-button" type="button">▶ &nbsp; Play Pong</button>
+          </div>
+        </article>
+
+        <article class="game-card">
+          <div class="game-art" aria-hidden="true">
+            <div class="snake-board"></div>
+            <span class="snake-segment s1"></span>
+            <span class="snake-segment s2"></span>
+            <span class="snake-segment s3"></span>
+            <span class="snake-food"></span>
+          </div>
+          <div class="game-info">
+            <div class="game-title-row"><h3 class="game-title">Cosmic Snake</h3><span class="game-number">02</span></div>
+            <p class="game-description">Collect space snacks and grow your interstellar noodle.</p>
+            <button class="play-button" type="button">▶ &nbsp; Play Snake</button>
+          </div>
+        </article>
+
+        <article class="game-card">
+          <div class="game-art" aria-hidden="true">
+            <div class="bird-scene">
+              <span class="bird-pipe top"></span>
+              <span class="bird-pipe bottom"></span>
+              <span class="bird"></span>
+            </div>
+          </div>
+          <div class="game-info">
+            <div class="game-title-row"><h3 class="game-title">Flappy Star</h3><span class="game-number">03</span></div>
+            <p class="game-description">Pilot your little starship through a field of cosmic gates.</p>
+            <button class="play-button" type="button">▶ &nbsp; Play Flappy</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <footer>
+      <span>© 198X–∞ ORBIT ARCADE</span>
+      <span>MADE OF PIXELS & STARDUST</span>
+    </footer>
+  </main>
+</body>
+</html>
