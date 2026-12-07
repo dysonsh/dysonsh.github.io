@@ -28,6 +28,10 @@
       overflow-x: hidden;
       background-color: var(--ink);
       background-image:
+        radial-gradient(ellipse at 14% 28%, rgba(255, 74, 190, .25), transparent 34%),
+        radial-gradient(ellipse at 84% 42%, rgba(133, 71, 255, .3), transparent 38%),
+        radial-gradient(ellipse at 46% 88%, rgba(203, 67, 255, .18), transparent 34%),
+        linear-gradient(90deg, transparent 0 48%, rgba(255, 114, 189, .08) 48% 52%, transparent 52%),
         radial-gradient(1px 1px at 8% 18%, #fff 99%, transparent),
         radial-gradient(2px 2px at 22% 72%, var(--cyan) 99%, transparent),
         radial-gradient(1px 1px at 41% 32%, #fff 99%, transparent),
@@ -35,15 +39,52 @@
         radial-gradient(2px 2px at 84% 61%, #fff 99%, transparent),
         radial-gradient(1px 1px at 93% 27%, var(--yellow) 99%, transparent),
         radial-gradient(1px 1px at 58% 84%, #fff 99%, transparent);
-      background-size: 290px 240px;
+      background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 290px 240px, 290px 240px, 290px 240px, 290px 240px, 290px 240px, 290px 240px, 290px 240px;
+      background-attachment: fixed;
       color: var(--white);
       font-family: var(--pixel);
       image-rendering: pixelated;
     }
 
+    /* Tiny pixel-art visitors float behind the arcade content. */
+    body::before, body::after {
+      position: fixed;
+      z-index: 0;
+      width: 6px;
+      height: 6px;
+      content: "";
+      pointer-events: none;
+      image-rendering: pixelated;
+    }
+    body::before {
+      top: 31vh;
+      right: 8vw;
+      background: #ff72bd;
+      box-shadow:
+        -6px 6px #ff72bd, 0px 6px #ffe66d, 6px 6px #ff72bd,
+        -12px 12px #a994ff, -6px 12px #ff72bd, 0px 12px #fff,
+        6px 12px #ff72bd, 12px 12px #a994ff,
+        -6px 18px #66f6e2, 0px 18px #ff72bd, 6px 18px #66f6e2;
+      transform: scale(1.2);
+    }
+    body::after {
+      bottom: 17vh;
+      left: 8vw;
+      background: #f4f1ff;
+      box-shadow:
+        -6px 6px #a994ff, 0px 6px #f4f1ff, 6px 6px #f4f1ff, 12px 6px #a994ff,
+        -6px 12px #f4f1ff, 0px 12px #66f6e2, 6px 12px #66f6e2, 12px 12px #f4f1ff,
+        0px 18px #f4f1ff, 6px 18px #f4f1ff,
+        -6px 24px #ff72bd, 0px 24px #f4f1ff, 6px 24px #f4f1ff, 12px 24px #ff72bd,
+        -12px 30px #a994ff, -6px 30px #a994ff, 12px 30px #a994ff, 18px 30px #a994ff;
+      transform: scale(1.1);
+    }
+
     button { font: inherit; }
 
     .page-shell {
+      position: relative;
+      z-index: 1;
       width: min(100% - 36px, 1040px);
       margin: 0 auto;
       padding: 26px 0 42px;
