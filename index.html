@@ -266,15 +266,28 @@
     .bird-pipe { position: absolute; right: 18%; width: 22px; background: #54d6a8; border: 3px solid #a6ffcc; }
     .bird-pipe.top { top: 0; height: 40px; }
     .bird-pipe.bottom { bottom: 0; height: 48px; }
-    .bird {
+    .spaceship {
       position: absolute;
       top: 48%; left: 37%;
-      width: 25px; height: 19px;
-      background: var(--yellow);
-      border: 3px solid #fff3a6;
-      box-shadow: 5px 4px 0 #bb7e43;
+      width: 34px; height: 22px;
+      background: var(--cyan);
+      clip-path: polygon(0 35%, 55% 35%, 75% 0, 100% 50%, 75% 100%, 55% 65%, 0 65%, 15% 50%);
+      filter: drop-shadow(3px 3px 0 var(--purple));
     }
-    .bird::after { position: absolute; top: 2px; right: -7px; width: 7px; height: 5px; background: var(--pink); content: ""; }
+    .spaceship::before {
+      position: absolute;
+      top: 8px; left: -7px;
+      width: 8px; height: 5px;
+      background: var(--pink);
+      content: "";
+    }
+    .spaceship::after {
+      position: absolute;
+      top: 7px; right: 8px;
+      width: 6px; height: 6px;
+      background: var(--white);
+      content: "";
+    }
 
     .game-info { padding: 14px 3px 3px; }
     .game-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -388,13 +401,13 @@
             <div class="bird-scene">
               <span class="bird-pipe top"></span>
               <span class="bird-pipe bottom"></span>
-              <span class="bird"></span>
+              <span class="spaceship"></span>
             </div>
           </div>
           <div class="game-info">
-            <div class="game-title-row"><h3 class="game-title">Flappy Star</h3><span class="game-number">03</span></div>
+            <div class="game-title-row"><h3 class="game-title">Galactic Adventure</h3><span class="game-number">03</span></div>
             <p class="game-description">Pilot your little starship through a field of cosmic gates.</p>
-            <button class="play-button" type="button">▶ &nbsp; Play Flappy</button>
+            <button class="play-button" type="button">▶ &nbsp; Play Galactic Adventure</button>
           </div>
         </article>
       </div>
