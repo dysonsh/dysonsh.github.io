@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101619">
+  <title>Below the Surface — Sidescroller Prototype</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #e7f0e9;
+      --muted: #91a29c;
+      --panel: #192225;
+      --line: #334143;
+      --mint: #a9e3bf;
+      --gold: #f0c77d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 32px 20px 40px;
+      background: radial-gradient(ellipse at 50% -18%, #263b3b 0, #141d20 48%, #101619 78%);
+      color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .page { width: min(100%, 1020px); margin: 0 auto; }
+    .eyebrow { margin: 0 0 10px; color: var(--mint); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(24px, 5vw, 42px); line-height: 1.1; letter-spacing: -.06em; }
+    .intro { max-width: 650px; margin: 12px 0 24px; color: #b1bfba; font-size: 13px; line-height: 1.7; }
+    .game-shell { overflow: hidden; border: 1px solid #485757; border-radius: 8px; background: #101719; box-shadow: 0 24px 70px #0008; }
+    .hud { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 16px; border-bottom: 1px solid #364344; background: #1a2426; font-size: 11px; }
+    .hud-group { display: flex; align-items: center; gap: 18px; }
+    .label { color: #899a95; text-transform: uppercase; letter-spacing: .12em; }
+    .value { color: var(--ink); margin-left: 6px; }
+    #health { color: #ef9b8b; letter-spacing: .15em; }
+    #status { color: var(--mint); }
+    .screen { position: relative; background: #101719; }
+    canvas { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; }
+    .screen-note { position: absolute; right: 12px; top: 10px; color: #d7e3d8a6; font-size: 9px; letter-spacing: .12em; pointer-events: none; text-transform: uppercase; }
+    .bottom-bar { min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid #364344; color: var(--muted); font-size: 10px; }
+    .bottom-bar strong { color: #c5d3cb; font-weight: 500; }
+    button { font: inherit; }
+    #restart { padding: 7px 10px; border: 1px solid #536261; border-radius: 4px; background: #202c2e; color: var(--ink); cursor: pointer; }
+    #restart:hover { border-color: var(--mint); color: var(--mint); }
+    .guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    .guide-item { padding: 11px 13px; border: 1px solid #2d3b3d; border-radius: 5px; background: #151e20b8; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .guide-item b { display: block; margin-bottom: 3px; color: #d9e7dd; font-size: 10px; font-weight: 600; }
+    .key { display: inline-block; padding: 1px 5px; border: 1px solid #52615f; border-radius: 3px; background: #202b2d; color: #d8e6dc; }
+    .touch-controls { display: none; justify-content: space-between; align-items: center; padding: 8px 12px 12px; }
+    .touch-group { display: flex; gap: 8px; }
+    .touch-button { min-width: 46px; height: 42px; border: 1px solid #52615f; border-radius: 5px; background: #202b2d; color: var(--ink); font-size: 14px; touch-action: none; }
+    .touch-button.active { background: #38564a; border-color: var(--mint); }
+    @media (max-width: 600px) {
+      body { padding: 24px 12px 30px; }
+      .intro { margin-bottom: 18px; font-size: 12px; }
+      .hud { padding: 9px 10px; font-size: 9px; }
+      .hud-group { gap: 9px; }
+      .bottom-bar { font-size: 9px; }
+      .guide { grid-template-columns: 1fr; gap: 7px; }
+      .guide-item { padding: 8px 10px; }
+      .touch-controls { display: flex; }
+      .screen-note { font-size: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <p class="eyebrow">A small playable prototype</p>
+    <h1>Below the Surface</h1>
+    <p class="intro">A first pass at a side-scrolling journey through a deep tunnel. The character and creatures are stand-ins for now — run, jump, explore, and see how the world follows you.</p>
+
+    <section class="game-shell" aria-label="Sidescrolling tunnel game">
+      <div class="hud">
+        <div class="hud-group">
+          <span><span class="label">Health</span> <span class="value" id="health">♥ ♥ ♥</span></span>
+          <span><span class="label">Finds</span> <span class="value" id="finds">0 / 5</span></span>
+        </div>
+        <div><span class="label">Journey</span> <span class="value" id="distance">0%</span></div>
+      </div>
+      <div class="screen">
+        <canvas id="game" width="480" height="270" aria-label="Pixel art tunnel. Use the controls below to move and fight." role="img"></canvas>
+        <span class="screen-note">The lower tunnels · 01</span>
+      </div>
+      <div class="touch-controls" aria-label="Touch game controls">
+        <div class="touch-group">
+          <button class="touch-button" data-action="left" aria-label="Move left">◀</button>
+          <button class="touch-button" data-action="right" aria-label="Move right">▶</button>
+        </div>
+        <div class="touch-group">
+          <button class="touch-button" data-action="jump" aria-label="Jump">JUMP</button>
+          <button class="touch-button" data-action="attack" aria-label="Attack">HIT</button>
+        </div>
+      </div>
+      <div class="bottom-bar">
+        <span id="message"><strong>Keep moving.</strong> The tunnel goes deeper.</span>
+        <button id="restart" type="button">Restart</button>
+      </div>
+    </section>
+
+    <div class="guide" aria-label="Game controls">
+      <div class="guide-item"><b>Move</b><span class="key">A</span> <span class="key">D</span> or <span class="key">←</span> <span class="key">→</span></div>
+      <div class="guide-item"><b>Jump</b><span class="key">W</span>, <span class="key">↑</span>, or <span class="key">Space</span></div>
+      <div class="guide-item"><b>Fight</b><span class="key">J</span> or <span class="key">X</span> — face a creature and strike</div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      const FLOOR = 220;
+      const WORLD = 4100;
+      const keys = new Set();
+      const touch = new Set();
+      const crystals = [310, 780, 1380, 2040, 2740];
+      const initialEnemies = [
+        { x: 590, min: 520, max: 680 },
+        { x: 1120, min: 1030, max: 1200 },
+        { x: 1740, min: 1650, max: 1840 },
+        { x: 2380, min: 2300, max: 2480 },
+        { x: 3260, min: 3160, max: 3370 }
+      ];
+      let player;
+      let enemies;
+      let collected;
+      let camera = 0;
+      let ended = false;
+      let lastTime = 0;
+      let attackTime = 0;
+      let messageTime = 0;
+
+      const ui = {
+        health: document.getElementById('health'),
+        finds: document.getElementById('finds'),
+        distance: document.getElementById('distance'),
+        message: document.getElementById('message')
+      };
+
+      function reset() {
+        player = { x: 36, y: FLOOR - 28, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: 3, hurt: 0, onGround: true };
+        enemies = initialEnemies.map((enemy, index) => ({ ...enemy, home: enemy.x, dir: index % 2 ? -1 : 1, alive: true }));
+        collected = new Set();
+        camera = 0;
+        ended = false;
+        attackTime = 0;
+        messageTime = 0;
+        ui.message.innerHTML = '<strong>Keep moving.</strong> The tunnel goes deeper.';
+        updateHud();
+      }
+
+      function isDown(...names) {
+        return names.some((name) => keys.has(name) || touch.has(name));
+      }
+
+      function jump() {
+        if (player.onGround && !ended) {
+          player.vy = -7.4;
+          player.onGround = false;
+        }
+      }
+
+      function attack() {
+        if (ended || attackTime > 0) return;
+        attackTime = 0.28;
+        let hit = false;
+        for (const enemy of enemies) {
+          if (!enemy.alive) continue;
+          const dx = enemy.x - (player.x + player.w / 2);
+          if (Math.abs(dx) < 34 && Math.sign(dx || player.face) === player.face && Math.abs((FLOOR - 12) - (FLOOR - 11)) < 22) {
+            enemy.alive = false;
+            hit = true;
+          }
+        }
+        if (hit) {
+          ui.message.innerHTML = '<strong>Clear path.</strong> Keep exploring.';
+          messageTime = 1.4;
+        }
+      }
+
+      function update(dt) {
+        if (ended) return;
+        const move = (isDown('right', 'd', 'arrowright') ? 1 : 0) - (isDown('left', 'a', 'arrowleft') ? 1 : 0);
+        if (move) {
+          player.vx = move * 2.25;
+          player.face = move;
+        } else {
+          player.vx *= 0.72;
+          if (Math.abs(player.vx) < 0.08) player.vx = 0;
+        }
+        player.x = Math.max(0, Math.min(WORLD - player.w, player.x + player.vx));
+        player.vy += 0.38;
+        player.y += player.vy;
+        if (player.y + player.h >= FLOOR) {
+          player.y = FLOOR - player.h;
+          player.vy = 0;
+          player.onGround = true;
+        }
+
+        if (isDown('jump', 'w', 'arrowup', ' ')) jump();
+        if (isDown('attack', 'j', 'x')) attack();
+        attackTime = Math.max(0, attackTime - dt);
+        player.hurt = Math.max(0, player.hurt - dt);
+        messageTime = Math.max(0, messageTime - dt);
+
+        for (const enemy of enemies) {
+          if (!enemy.alive) continue;
+          enemy.x += enemy.dir * 0.42;
+          if (enemy.x < enemy.min || enemy.x > enemy.max) enemy.dir *= -1;
+          const near = Math.abs((player.x + player.w / 2) - enemy.x) < 17 && player.y + player.h > FLOOR - 19;
+          if (near && player.hurt <= 0) {
+            player.health -= 1;
+            player.hurt = 1.05;
+            player.vx = player.x < enemy.x ? -2.8 : 2.8;
+            player.vy = -3.2;
+            if (player.health <= 0) {
+              ended = true;
+              ui.message.innerHTML = '<strong>Journey ended.</strong> Restart and try another route.';
+            } else {
+              ui.message.innerHTML = '<strong>Watch your step.</strong> You took a hit.';
+              messageTime = 1.5;
+            }
+          }
+        }
+
+        for (let i = 0; i < crystals.length; i++) {
+          if (!collected.has(i) && Math.abs(player.x + player.w / 2 - crystals[i]) < 15 && player.y < FLOOR) collected.add(i);
+        }
+        camera = Math.max(0, Math.min(WORLD - W, player.x - W * 0.36));
+        if (player.x >= WORLD - 100) {
+          ended = true;
+          ui.message.innerHTML = '<strong>Tunnel crossed!</strong> You made it to the far end.';
+        }
+        if (messageTime <= 0 && player.health > 0 && !ended) ui.message.innerHTML = '<strong>Keep moving.</strong> The tunnel goes deeper.';
+        updateHud();
+      }
+
+      function updateHud() {
+        ui.health.textContent = Array.from({ length: 3 }, (_, i) => i < player.health ? '♥' : '♡').join(' ');
+        ui.finds.textContent = `${collected.size} / ${crystals.length}`;
+        ui.distance.textContent = `${Math.min(100, Math.floor(player.x / (WORLD - 100) * 100))}%`;
+      }
+
+      function rect(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function drawBackground() {
+        const gradient = ctx.createLinearGradient(0, 0, 0, FLOOR);
+        gradient.addColorStop(0, '#101719');
+        gradient.addColorStop(1, '#253435');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, W, H);
+
+        for (let i = 0; i < 13; i++) {
+          const x = ((i * 91 - camera * 0.22) % (W + 100) + W + 100) % (W + 100) - 30;
+          const height = 28 + (i * 37 % 45);
+          rect(x, 0, 18 + i % 4 * 5, height, i % 2 ? '#202d2e' : '#1c2829');
+          rect(x + 5, height - 4, 7, 9, '#1a2425');
+        }
+        for (let i = 0; i < 25; i++) {
+          const x = ((i * 71 - camera * 0.45) % (W + 40) + W + 40) % (W + 40) - 15;
+          const y = 55 + (i * 43 % 115);
+          rect(x, y, 2, 2, i % 3 ? '#536c63' : '#c4aa6b');
+        }
+
+        const glow = ctx.createRadialGradient(330, 110, 2, 330, 110, 110);
+        glow.addColorStop(0, '#d1b36a19');
+        glow.addColorStop(1, '#d1b36a00');
+        ctx.fillStyle = glow;
+        ctx.fillRect(210, 0, 240, 220);
+      }
+
+      function drawGround() {
+        rect(0, FLOOR, W, H - FLOOR, '#293432');
+        rect(0, FLOOR, W, 4, '#a3a875');
+        const offset = -(camera % 24);
+        for (let x = offset; x < W; x += 24) {
+          rect(x, FLOOR + 5, 23, 12, '#35413a');
+          rect(x + 2, FLOOR + 6, 8, 2, '#4a5748');
+          rect(x + 12, FLOOR + 21, 13, 8, '#202a29');
+          rect(x + 5, FLOOR + 31, 2, 2, '#687158');
+        }
+        for (let i = 0; i < 24; i++) {
+          const x = ((i * 53 - camera) % (W + 30) + W + 30) % (W + 30) - 10;
+          rect(x, FLOOR - 3, 6 + i % 3 * 3, 3, i % 2 ? '#77806a' : '#a09b69');
+        }
+      }
+
+      function drawCrystal(x, bob, found) {
+        const sx = Math.round(x - camera);
+        if (sx < -20 || sx > W + 20) return;
+        if (found) {
+          rect(sx - 3, FLOOR - 5, 6, 2, '#738474');
+          return;
+        }
+        const y = Math.round(FLOOR - 28 + Math.sin(bob) * 2);
+        rect(sx - 3, y + 2, 7, 9, '#b7e5b3');
+        rect(sx - 1, y, 4, 3, '#d8edb7');
+        rect(sx - 1, y + 5, 3, 5, '#76b4a1');
+        rect(sx + 3, y + 3, 2, 3, '#e8d88d');
+      }
+
+      function drawEnemy(enemy, time) {
+        if (!enemy.alive) return;
+        const x = Math.round(enemy.x - camera);
+        if (x < -22 || x > W + 22) return;
+        const bounce = Math.floor(Math.sin(time * 0.008 + enemy.home) * 1.5);
+        rect(x - 8, FLOOR - 15 + bounce, 16, 12, '#c77955');
+        rect(x - 5, FLOOR - 20 + bounce, 10, 7, '#db9565');
+        rect(x - 5, FLOOR - 19 + bounce, 3, 3, '#fff0b0');
+        rect(x + 2, FLOOR - 19 + bounce, 3, 3, '#fff0b0');
+        rect(x - 7, FLOOR - 3, 5, 3, '#7b493c');
+        rect(x + 2, FLOOR - 3, 5, 3, '#7b493c');
+      }
+
+      function drawPlayer(time) {
+        const px = Math.round(player.x - camera);
+        const py = Math.round(player.y);
+        if (player.hurt > 0 && Math.floor(time / 90) % 2 === 0) return;
+        const step = player.onGround && Math.abs(player.vx) > 0.2 ? Math.floor(time / 90) % 2 : 0;
+        if (attackTime > 0) {
+          const slashX = px + (player.face > 0 ? player.w : -15);
+          rect(slashX, py + 9, 15, 3, '#f4da89');
+          rect(slashX + (player.face > 0 ? 5 : 2), py + 5, 3, 11, '#fff1be');
+        }
+        rect(px + 3, py + 1, 10, 9, '#d8b98c');
+        rect(px + (player.face > 0 ? 2 : 6), py - 1, 11, 5, '#394649');
+        rect(px + 2, py + 10, 12, 12, '#6cae99');
+        rect(px + (player.face > 0 ? 11 : 2), py + 12, 4, 8, '#8bc6aa');
+        rect(px + 3, py + 22, 4, 5 + step, '#c4d2b2');
+        rect(px + 9, py + 22, 4, 5 + (1 - step), '#c4d2b2');
+        rect(px + (player.face > 0 ? 10 : 4), py + 4, 2, 2, '#293334');
+      }
+
+      function draw(time) {
+        ctx.clearRect(0, 0, W, H);
+        drawBackground();
+        drawGround();
+        crystals.forEach((x, i) => drawCrystal(x, time * 0.004 + i, collected.has(i)));
+        enemies.forEach((enemy) => drawEnemy(enemy, time));
+        drawPlayer(time);
+        if (ended) {
+          rect(0, 0, W, H, '#081012a8');
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#e6efdf';
+          ctx.font = 'bold 17px ui-monospace, monospace';
+          ctx.fillText(player.health <= 0 ? 'JOURNEY ENDED' : 'TUNNEL CROSSED', W / 2, H / 2 - 4);
+          ctx.fillStyle = '#bdcbbf';
+          ctx.font = '9px ui-monospace, monospace';
+          ctx.fillText('Press Restart to explore again', W / 2, H / 2 + 15);
+        }
+      }
+
+      function frame(time) {
+        const dt = Math.min(0.04, (time - (lastTime || time)) / 1000);
+        lastTime = time;
+        update(dt);
+        draw(time);
+        requestAnimationFrame(frame);
+      }
+
+      function keyName(event) {
+        const key = event.key.toLowerCase();
+        if (key === 'arrowleft') return 'arrowleft';
+        if (key === 'arrowright') return 'arrowright';
+        if (key === 'arrowup') return 'arrowup';
+        if (key === ' ') return ' ';
+        return key;
+      }
+
+      window.addEventListener('keydown', (event) => {
+        const key = keyName(event);
+        if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(key)) event.preventDefault();
+        keys.add(key);
+        if (key === ' ' || key === 'w' || key === 'arrowup') jump();
+        if (key === 'j' || key === 'x') attack();
+      });
+      window.addEventListener('keyup', (event) => keys.delete(keyName(event)));
+      window.addEventListener('blur', () => keys.clear());
+      document.querySelectorAll('.touch-button').forEach((button) => {
+        const action = button.dataset.action;
+        const release = () => { touch.delete(action); button.classList.remove('active'); };
+        button.addEventListener('pointerdown', (event) => {
+          event.preventDefault();
+          touch.add(action);
+          button.classList.add('active');
+          if (action === 'jump') jump();
+          if (action === 'attack') attack();
+          button.setPointerCapture(event.pointerId);
+        });
+        button.addEventListener('pointerup', release);
+        button.addEventListener('pointercancel', release);
+        button.addEventListener('lostpointercapture', release);
+      });
+      document.getElementById('restart').addEventListener('click', reset);
+      reset();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
