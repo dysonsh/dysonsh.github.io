@@ -389,18 +389,48 @@
         const py = Math.round(player.y);
         if (player.hurt > 0 && Math.floor(time / 90) % 2 === 0) return;
         const step = player.onGround && Math.abs(player.vx) > 0.2 ? Math.floor(time / 90) % 2 : 0;
+        ctx.save();
+        ctx.translate(px + player.w / 2, py);
+        ctx.scale(player.face, 1);
+        const pixel = (x, y, w, h, color) => rect(x - 12, y, w, h, color);
+
+        pixel(5, 4, 14, 11, '#17152c');
+        pixel(6, 2, 11, 7, '#211b45');
+        pixel(8, 3, 8, 7, '#d8b98c');
+        pixel(8, 7, 7, 3, '#bd936f');
+        pixel(14, 6, 2, 2, '#292334');
+        pixel(5, 4, 3, 5, '#34265f');
+        pixel(3, 6, 5, 8, '#27204f');
+        pixel(4, 8, 3, 4, '#43317b');
+        pixel(6, 10, 14, 12, '#39266f');
+        pixel(7, 9, 11, 3, '#50358a');
+        pixel(4, 12, 4, 8, '#30225f');
+        pixel(17, 12, 4, 7, '#30225f');
+        pixel(5, 18, 3, 5, '#251c53');
+        pixel(17, 18, 3, 5, '#251c53');
+        pixel(8, 14, 2, 5, '#50358a');
+        pixel(11, 16, 5, 2, '#62439b');
+        pixel(8, 20, 10, 4, '#17152c');
+        pixel(9, 23, 3, 4 + step, '#b39770');
+        pixel(14, 23, 3, 4 + (1 - step), '#b39770');
+        pixel(8, 25 + step, 5, 4, '#17132b');
+        pixel(13, 25 + (1 - step), 6, 4, '#17132b');
+        pixel(7, 28 + step, 7, 2, '#080a11');
+        pixel(12, 28 + (1 - step), 8, 2, '#080a11');
+        pixel(16, 19, 3, 2, '#d8b98c');
+        pixel(17, 18, 3, 2, '#b9c5cc');
+        pixel(19, 19, 2, 7, attackTime > 0 ? '#f5e6bf' : '#b9c5cc');
+        pixel(20, 21, 2, 6, attackTime > 0 ? '#ec877b' : '#71818c');
         if (attackTime > 0) {
-          const slashX = px + (player.face > 0 ? player.w : -15);
-          rect(slashX, py + 9, 15, 3, '#f4da89');
-          rect(slashX + (player.face > 0 ? 5 : 2), py + 5, 3, 11, '#fff1be');
+          pixel(21, 20, 3, 7, '#fff1be');
+          pixel(22, 24, 2, 7, '#e58a85');
         }
-        rect(px + 3, py + 1, 10, 9, '#d8b98c');
-        rect(px + (player.face > 0 ? 2 : 6), py - 1, 11, 5, '#394649');
-        rect(px + 2, py + 10, 12, 12, '#6cae99');
-        rect(px + (player.face > 0 ? 11 : 2), py + 12, 4, 8, '#8bc6aa');
-        rect(px + 3, py + 22, 4, 5 + step, '#c4d2b2');
-        rect(px + 9, py + 22, 4, 5 + (1 - step), '#c4d2b2');
-        rect(px + (player.face > 0 ? 10 : 4), py + 4, 2, 2, '#293334');
+        pixel(9, 1, 8, 3, '#17152c');
+        pixel(12, 0, 7, 2, '#27204f');
+        pixel(5, 3, 4, 2, '#5d4a91');
+        pixel(8, 11, 7, 2, '#241a51');
+        pixel(6, 15, 2, 4, '#654797');
+        ctx.restore();
       }
 
       function draw(time) {
