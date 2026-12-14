@@ -294,12 +294,6 @@
           rect(x, 0, 18 + i % 4 * 5, height, i % 2 ? '#202d2e' : '#1c2829');
           rect(x + 5, height - 4, 7, 9, '#1a2425');
         }
-        for (let i = 0; i < 25; i++) {
-          const x = ((i * 71 - camera * 0.45) % (W + 40) + W + 40) % (W + 40) - 15;
-          const y = 55 + (i * 43 % 115);
-          rect(x, y, 2, 2, i % 3 ? '#536c63' : '#c4aa6b');
-        }
-
         const glow = ctx.createRadialGradient(330, 110, 2, 330, 110, 110);
         glow.addColorStop(0, '#d1b36a19');
         glow.addColorStop(1, '#d1b36a00');
@@ -325,14 +319,14 @@
           ctx.lineTo(x, depth);
         }
         ctx.closePath();
-        ctx.fillStyle = '#1c2829';
+        ctx.fillStyle = '#293432';
         ctx.fill();
 
         for (let tile = firstTile; tile <= firstTile + Math.ceil(W / tileWidth); tile++) {
           const x = (tile - firstTile) * tileWidth + startX;
           const depth = 38 + ((tile * 17 % 19) + 19) % 19;
-          if (tile % 3 === 0) rect(x + 4, depth + 5, 5, 7, '#202d2e');
-          if (tile % 4 === 1) rect(x + 16, depth + 4, 3, 5, '#263333');
+          if (tile % 3 === 0) rect(x + 4, depth + 5, 5, 7, '#35413a');
+          if (tile % 4 === 1) rect(x + 16, depth + 4, 3, 5, '#202a29');
         }
       }
 
