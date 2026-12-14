@@ -43,7 +43,7 @@
     button { font: inherit; }
     #restart { padding: 7px 10px; border: 1px solid #536261; border-radius: 4px; background: #202c2e; color: var(--ink); cursor: pointer; }
     #restart:hover { border-color: var(--mint); color: var(--mint); }
-    .guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    .guide { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
     .guide-item { padding: 11px 13px; border: 1px solid #2d3b3d; border-radius: 5px; background: #151e20b8; color: var(--muted); font-size: 10px; line-height: 1.6; }
     .guide-item b { display: block; margin-bottom: 3px; color: #d9e7dd; font-size: 10px; font-weight: 600; }
     .key { display: inline-block; padding: 1px 5px; border: 1px solid #52615f; border-radius: 3px; background: #202b2d; color: #d8e6dc; }
@@ -91,6 +91,7 @@
         <div class="touch-group">
           <button class="touch-button" data-action="jump" aria-label="Jump">JUMP</button>
           <button class="touch-button" data-action="attack" aria-label="Attack">HIT</button>
+          <button class="touch-button" data-action="sprint" aria-label="Sprint">RUN</button>
         </div>
       </div>
       <div class="bottom-bar">
@@ -101,6 +102,7 @@
 
     <div class="guide" aria-label="Game controls">
       <div class="guide-item"><b>Move</b><span class="key">A</span> <span class="key">D</span> or <span class="key">←</span> <span class="key">→</span></div>
+      <div class="guide-item"><b>Sprint</b><span class="key">Shift</span> or hold <span class="key">RUN</span></div>
       <div class="guide-item"><b>Jump</b><span class="key">W</span>, <span class="key">↑</span>, or <span class="key">Space</span></div>
       <div class="guide-item"><b>Fight</b><span class="key">J</span> or <span class="key">X</span> — face a creature and strike</div>
     </div>
@@ -184,8 +186,9 @@
       function update(dt) {
         if (ended) return;
         const move = (isDown('right', 'd', 'arrowright') ? 1 : 0) - (isDown('left', 'a', 'arrowleft') ? 1 : 0);
+        const speed = isDown('shift', 'sprint') ? 2.25 : 1.5;
         if (move) {
-          player.vx = move * 2.25;
+          player.vx = move * speed;
           player.face = move;
         } else {
           player.vx *= 0.72;
