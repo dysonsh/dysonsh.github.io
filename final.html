@@ -305,6 +305,35 @@
         glow.addColorStop(1, '#d1b36a00');
         ctx.fillStyle = glow;
         ctx.fillRect(210, 0, 240, 220);
+
+        drawCeiling();
+      }
+
+      function drawCeiling() {
+        const tileWidth = 24;
+        const startX = -(camera % tileWidth) - tileWidth;
+        const firstTile = Math.floor(camera / tileWidth) - 1;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(W, 0);
+        ctx.lineTo(W, 44 + ((firstTile + Math.ceil(W / tileWidth)) * 17 % 19));
+        for (let tile = firstTile + Math.ceil(W / tileWidth); tile >= firstTile; tile--) {
+          const x = (tile - firstTile) * tileWidth + startX;
+          const depth = 38 + ((tile * 17 % 19) + 19) % 19;
+          ctx.lineTo(x + tileWidth, depth);
+          ctx.lineTo(x + tileWidth / 2, depth + 5);
+          ctx.lineTo(x, depth);
+        }
+        ctx.closePath();
+        ctx.fillStyle = '#1c2829';
+        ctx.fill();
+
+        for (let tile = firstTile; tile <= firstTile + Math.ceil(W / tileWidth); tile++) {
+          const x = (tile - firstTile) * tileWidth + startX;
+          const depth = 38 + ((tile * 17 % 19) + 19) % 19;
+          if (tile % 3 === 0) rect(x + 4, depth + 5, 5, 7, '#202d2e');
+          if (tile % 4 === 1) rect(x + 16, depth + 4, 3, 5, '#263333');
+        }
       }
 
       function drawGround() {
