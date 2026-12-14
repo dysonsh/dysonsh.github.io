@@ -388,11 +388,39 @@
         const px = Math.round(player.x - camera);
         const py = Math.round(player.y);
         if (player.hurt > 0 && Math.floor(time / 90) % 2 === 0) return;
-        const step = player.onGround && Math.abs(player.vx) > 0.2 ? Math.floor(time / 90) % 2 : 0;
+        const moving = player.onGround && Math.abs(player.vx) > 0.2;
+        const gait = moving ? Math.sin(time * 0.018) : 0;
+        const bob = moving ? Math.abs(Math.sin(time * 0.018)) : 0;
         ctx.save();
-        ctx.translate(px + player.w / 2, py);
+        ctx.translate(px + player.w / 2, py + bob);
         ctx.scale(player.face, 1);
         const pixel = (x, y, w, h, color) => rect(x - 12, y, w, h, color);
+
+        const attackProgress = attackTime > 0 ? 1 - attackTime / 0.28 : 0;
+        const swing = attackProgress < 0.62
+          ? -1.05 + 2.05 * (attackProgress / 0.62) ** 2
+          : 0.35 - 0.35 * ((attackProgress - 0.62) / 0.38);
+        const weaponAngle = attackTime > 0 ? swing : 0.85;
+
+        ctx.save();
+        ctx.translate(5, 18);
+        ctx.rotate(weaponAngle);
+        rect(-2, -1, 5, 3, '#544033');
+        rect(2, -2, 3, 5, '#bac4c8');
+        rect(5, -2, 7, 4, '#e1d9cb');
+        rect(7, -1, 5, 2, '#f2b5a8');
+        rect(12, -1, 3, 2, '#f5e6bf');
+        rect(14, 0, 2, 1, '#e58a85');
+        ctx.restore();
+
+        if (attackTime > 0 && attackProgress < 0.78) {
+          ctx.beginPath();
+          ctx.arc(5, 18, 14, -1.05, weaponAngle, false);
+          ctx.strokeStyle = `rgba(245, 230, 190, ${0.72 * (1 - attackProgress / 0.78)})`;
+          ctx.lineWidth = 2;
+          ctx.lineCap = 'square';
+          ctx.stroke();
+        }
 
         pixel(5, 4, 14, 11, '#17152c');
         pixel(6, 2, 11, 7, '#211b45');
@@ -411,20 +439,24 @@
         pixel(8, 14, 2, 5, '#50358a');
         pixel(11, 16, 5, 2, '#62439b');
         pixel(8, 20, 10, 4, '#17152c');
-        pixel(9, 23, 3, 4 + step, '#b39770');
-        pixel(14, 23, 3, 4 + (1 - step), '#b39770');
-        pixel(8, 25 + step, 5, 4, '#17132b');
-        pixel(13, 25 + (1 - step), 6, 4, '#17132b');
-        pixel(7, 28 + step, 7, 2, '#080a11');
-        pixel(12, 28 + (1 - step), 8, 2, '#080a11');
-        pixel(16, 19, 3, 2, '#d8b98c');
-        pixel(17, 18, 3, 2, '#b9c5cc');
-        pixel(19, 19, 2, 7, attackTime > 0 ? '#f5e6bf' : '#b9c5cc');
-        pixel(20, 21, 2, 6, attackTime > 0 ? '#ec877b' : '#71818c');
-        if (attackTime > 0) {
-          pixel(21, 20, 3, 7, '#fff1be');
-          pixel(22, 24, 2, 7, '#e58a85');
-        }
+        pixel(4, 13 + gait * 1.4, 4, 6, '#30225f');
+        pixel(5, 17 + gait * 1.4, 3, 2, '#d8b98c');
+        pixel(16, 15 - gait * 1.2, 4, 5, '#30225f');
+        pixel(17, 18 - gait * 1.2, 3, 2, '#d8b98c');
+        ctx.save();
+        ctx.translate(9 - 12, 23);
+        ctx.rotate(gait * 0.42);
+        rect(-1, 0, 4, 6, '#b39770');
+        rect(-2, 5, 5, 4, '#17132b');
+        rect(-3, 8, 7, 2, '#080a11');
+        ctx.restore();
+        ctx.save();
+        ctx.translate(15 - 12, 23);
+        ctx.rotate(-gait * 0.42);
+        rect(-1, 0, 4, 6, '#b39770');
+        rect(-2, 5, 5, 4, '#17132b');
+        rect(-3, 8, 7, 2, '#080a11');
+        ctx.restore();
         pixel(9, 1, 8, 3, '#17152c');
         pixel(12, 0, 7, 2, '#27204f');
         pixel(5, 3, 4, 2, '#5d4a91');
