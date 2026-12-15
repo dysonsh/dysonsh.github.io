@@ -29,11 +29,10 @@
     h1 { margin: 0; font-size: clamp(24px, 5vw, 42px); line-height: 1.1; letter-spacing: -.06em; }
     .intro { max-width: 650px; margin: 12px 0 24px; color: #b1bfba; font-size: 13px; line-height: 1.7; }
     .game-shell { overflow: hidden; border: 1px solid #72515a; border-radius: 8px; background: #21171e; box-shadow: 0 24px 70px #0008; }
-    .hud { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 16px; border-bottom: 1px solid #364344; background: #1a2426; font-size: 11px; }
-    .hud-group { display: flex; align-items: center; gap: 18px; }
+    .hud { min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #52333d; background: #241a20; font-size: 11px; }
     .label { color: #899a95; text-transform: uppercase; letter-spacing: .12em; }
-    .value { color: var(--ink); margin-left: 6px; }
-    #health { color: #ef9b8b; letter-spacing: .15em; }
+    .health-track { width: min(260px, 55vw); height: 12px; overflow: hidden; border: 1px solid #95515d; border-radius: 3px; background: #311d28; box-shadow: inset 0 1px 3px #160e14; }
+    #health-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #a93650, #e35b69 72%, #f08a7f); transition: width .2s ease; }
     #status { color: var(--mint); }
     .screen { position: relative; background: #21171e; }
     canvas { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; }
@@ -55,7 +54,7 @@
       body { padding: 24px 12px 30px; }
       .intro { margin-bottom: 18px; font-size: 12px; }
       .hud { padding: 9px 10px; font-size: 9px; }
-      .hud-group { gap: 9px; }
+      .health-track { width: min(220px, 62vw); }
       .bottom-bar { font-size: 9px; }
       .guide { grid-template-columns: 1fr; gap: 7px; }
       .guide-item { padding: 8px 10px; }
@@ -73,11 +72,10 @@
 
     <section class="game-shell" aria-label="Sidescrolling tunnel game">
       <div class="hud">
-        <div class="hud-group">
-          <span><span class="label">Health</span> <span class="value" id="health">♥ ♥ ♥</span></span>
-          <span><span class="label">Finds</span> <span class="value" id="finds">0 / 5</span></span>
+        <span class="label" id="health-label">Health</span>
+        <div class="health-track" id="health" role="progressbar" aria-labelledby="health-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div id="health-fill"></div>
         </div>
-        <div><span class="label">Journey</span> <span class="value" id="distance">0%</span></div>
       </div>
       <div class="screen">
         <canvas id="game" width="480" height="270" aria-label="Pixel art tunnel. Use the controls below to move and fight." role="img"></canvas>
@@ -118,7 +116,6 @@
       const WORLD = 4100;
       const keys = new Set();
       const touch = new Set();
-      const crystals = [310, 780, 1380, 2040, 2740];
       const floorBones = [
         { x: 125, h: 39, w: 13 }, { x: 250, h: 26, w: 10 }, { x: 355, h: 58, w: 20 },
         { x: 535, h: 31, w: 11 }, { x: 690, h: 62, w: 21 }, { x: 860, h: 28, w: 10 },
@@ -174,7 +171,6 @@
       ];
       let player;
       let enemies;
-      let collected;
       let camera = 0;
       let ended = false;
       let lastTime = 0;
@@ -188,13 +184,12 @@
 
       const ui = {
         health: document.getElementById('health'),
-        finds: document.getElementById('finds'),
-        distance: document.getElementById('distance'),
+        healthFill: document.getElementById('health-fill'),
         message: document.getElementById('message')
       };
 
       function reset() {
-        player = { x: 228, y: -42, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: 3, hurt: 0, onGround: false, hasWeapon: false };
+        player = { x: 228, y: -42, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: 100, hurt: 0, onGround: false, hasWeapon: false };
         enemies = initialEnemies.map((enemy, index) => ({
           ...enemy,
           home: enemy.x,
@@ -205,7 +200,6 @@
           attackCooldown: index * 0.22,
           alive: true
         }));
-        collected = new Set();
         camera = 0;
         ended = false;
         introActive = true;
@@ -297,6 +291,7 @@
         player.hurt = Math.max(0, player.hurt - dt);
         messageTime = Math.max(0, messageTime - dt);
 
+        let inCombat = false;
         for (const enemy of enemies) {
           if (!enemy.alive) continue;
           enemy.attackTime = Math.max(0, enemy.attackTime - dt);
@@ -306,6 +301,7 @@
           const sameLevel = Math.abs(player.y + player.h - enemyFloor) < 34;
           const canReachPlayer = Math.abs(dx) < 58 && sameLevel;
           if (canReachPlayer) {
+            inCombat = true;
             enemy.face = Math.sign(dx) || enemy.face;
             if (enemy.attackCooldown <= 0) {
               enemy.attackTime = 0.52;
@@ -320,7 +316,7 @@
             && player.y < enemyFloor && player.y + player.h > enemyFloor - 30;
           const near = overlapsEnemy;
           if (near && player.hurt <= 0) {
-            player.health -= 1;
+            player.health = Math.max(0, player.health - 34);
             player.hurt = 1.05;
             player.vx = player.x < enemy.x ? -2.8 : 2.8;
             player.vy = -3.2;
@@ -334,9 +330,7 @@
           }
         }
 
-        for (let i = 0; i < crystals.length; i++) {
-          if (!collected.has(i) && Math.abs(player.x + player.w / 2 - crystals[i]) < 15 && player.y < FLOOR) collected.add(i);
-        }
+        if (!inCombat) player.health = Math.min(100, player.health + 8 * dt);
         camera = Math.max(0, Math.min(WORLD - W, player.x - W * 0.36));
         if (player.x >= WORLD - 100) {
           ended = true;
@@ -418,7 +412,6 @@
               attackCooldown: index * 0.22,
               alive: true
             }));
-            collected = new Set();
             camera = 0;
             ended = false;
             attackTime = 0;
@@ -430,9 +423,9 @@
       }
 
       function updateHud() {
-        ui.health.textContent = Array.from({ length: 3 }, (_, i) => i < player.health ? '♥' : '♡').join(' ');
-        ui.finds.textContent = `${collected.size} / ${crystals.length}`;
-        ui.distance.textContent = `${Math.min(100, Math.floor(player.x / (WORLD - 100) * 100))}%`;
+        const health = Math.round(player.health);
+        ui.health.setAttribute('aria-valuenow', String(health));
+        ui.healthFill.style.width = `${health}%`;
       }
 
       function rect(x, y, w, h, color) {
@@ -748,20 +741,6 @@
         }
       }
 
-      function drawCrystal(x, bob, found) {
-        const sx = Math.round(x - camera);
-        if (sx < -20 || sx > W + 20) return;
-        if (found) {
-          rect(sx - 3, FLOOR - 5, 6, 2, '#738474');
-          return;
-        }
-        const y = Math.round(FLOOR - 28 + Math.sin(bob) * 2);
-        rect(sx - 3, y + 2, 7, 9, '#b7e5b3');
-        rect(sx - 1, y, 4, 3, '#d8edb7');
-        rect(sx - 1, y + 5, 3, 5, '#76b4a1');
-        rect(sx + 3, y + 3, 2, 3, '#e8d88d');
-      }
-
       function drawEnemy(enemy, time) {
         if (!enemy.alive) return;
         const x = Math.round(enemy.x - camera);
@@ -1038,7 +1017,6 @@
           drawBackground(time);
           drawGround();
           drawPlatforms();
-          crystals.forEach((x, i) => drawCrystal(x, time * 0.004 + i, collected.has(i)));
           enemies.forEach((enemy) => drawEnemy(enemy, time));
           drawPlayer(time);
         }
