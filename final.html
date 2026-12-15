@@ -4,55 +4,67 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101619">
-  <title>Below the Surface — Sidescroller Prototype</title>
+  <title>Below the Surface — The Maw</title>
   <style>
     :root {
       color-scheme: dark;
-      --ink: #e7f0e9;
-      --muted: #91a29c;
-      --panel: #192225;
-      --line: #334143;
-      --mint: #a9e3bf;
-      --gold: #f0c77d;
+      --ink: #f1e8dd;
+      --muted: #b19d9a;
+      --panel: #21171e;
+      --line: #65404a;
+      --blood: #d65b69;
+      --bone: #e6c6a1;
     }
     * { box-sizing: border-box; }
     body {
       min-height: 100vh;
       margin: 0;
-      padding: 32px 20px 40px;
-      background: radial-gradient(ellipse at 50% -18%, #263b3b 0, #141d20 48%, #101619 78%);
+      padding: 42px 20px 56px;
+      background:
+        radial-gradient(ellipse at 50% 0, #482b37 0, #241a21 42%, #100e14 84%),
+        #100e14;
       color: var(--ink);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     .page { width: min(100%, 1020px); margin: 0 auto; }
-    .eyebrow { margin: 0 0 10px; color: var(--mint); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; }
-    h1 { margin: 0; font-size: clamp(24px, 5vw, 42px); line-height: 1.1; letter-spacing: -.06em; }
-    .intro { max-width: 650px; margin: 12px 0 24px; color: #b1bfba; font-size: 13px; line-height: 1.7; }
-    .game-shell { overflow: hidden; border: 1px solid #72515a; border-radius: 8px; background: #21171e; box-shadow: 0 24px 70px #0008; }
-    .hud { min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #52333d; background: #241a20; font-size: 11px; }
-    .label { color: #899a95; text-transform: uppercase; letter-spacing: .12em; }
-    .health-track { width: min(260px, 55vw); height: 12px; overflow: hidden; border: 1px solid #95515d; border-radius: 3px; background: #311d28; box-shadow: inset 0 1px 3px #160e14; }
+    .masthead { position: relative; margin-bottom: 20px; padding: 22px 26px 20px; border: 1px solid #54343f; border-left: 3px solid var(--blood); background: linear-gradient(110deg, #261820eF, #17131bbf); box-shadow: 0 12px 38px #0005; }
+    .masthead::after { position: absolute; top: 0; right: 0; width: 90px; height: 2px; background: linear-gradient(90deg, transparent, var(--bone)); content: ""; }
+    h1 { margin: 0; color: #f3e5d6; font-size: clamp(27px, 5vw, 44px); line-height: 1.1; letter-spacing: -.065em; text-shadow: 0 2px 18px #d65b6933; }
+    .intro { max-width: 680px; margin: 11px 0 0; color: #c0aaa6; font-size: 12px; line-height: 1.8; }
+    .game-shell { overflow: hidden; border: 1px solid #8a4c58; border-radius: 3px; background: #21171e; box-shadow: 0 24px 70px #0009, 0 0 36px #a9365018; }
+    .hud { min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #52333d; background: linear-gradient(90deg, #2c1c25, #20171f); font-size: 11px; }
+    .label { color: #bd9b9b; text-transform: uppercase; letter-spacing: .12em; }
+    .health-track { width: min(260px, 55vw); height: 12px; overflow: hidden; border: 1px solid #95515d; border-radius: 2px; background: #311d28; box-shadow: inset 0 1px 3px #160e14; }
     #health-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #a93650, #e35b69 72%, #f08a7f); transition: width .2s ease; }
-    #status { color: var(--mint); }
+    #status { color: var(--bone); }
     .screen { position: relative; background: #21171e; }
     canvas { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; }
-    .screen-note { position: absolute; right: 12px; top: 10px; color: #d7e3d8a6; font-size: 9px; letter-spacing: .12em; pointer-events: none; text-transform: uppercase; }
-    .bottom-bar { min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid #364344; color: var(--muted); font-size: 10px; }
-    .bottom-bar strong { color: #c5d3cb; font-weight: 500; }
+    .screen-note { position: absolute; z-index: 1; right: 12px; top: 10px; color: #e3c9c0a6; font-size: 9px; letter-spacing: .12em; pointer-events: none; text-transform: uppercase; }
+    .title-screen { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; padding: 20px; background: linear-gradient(180deg, #100e14a8, #130d14e8 70%, #130d14f5); text-align: center; }
+    .title-screen[hidden] { display: none; }
+    .title-card { width: min(100%, 370px); padding: 25px 20px 22px; border: 1px solid #78424e; background: linear-gradient(145deg, #291a23f2, #17121bf5); box-shadow: 0 12px 42px #0009, inset 0 1px #e6c6a11c; }
+    .title-kicker { margin: 0 0 11px; color: var(--blood); font-size: 9px; letter-spacing: .28em; text-transform: uppercase; }
+    .title-card h2 { margin: 0; color: #f3e5d6; font-size: clamp(20px, 4vw, 28px); letter-spacing: -.05em; }
+    .title-card p:not(.title-kicker) { margin: 10px 0 20px; color: #c0aaa6; font-size: 10px; line-height: 1.7; }
+    #start-game { min-width: 150px; padding: 11px 18px; border: 1px solid #dc7380; background: linear-gradient(180deg, #a94459, #762c42); color: #fff1e5; cursor: pointer; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; box-shadow: 0 5px 18px #a9365033; }
+    #start-game:hover, #start-game:focus-visible { border-color: var(--bone); background: linear-gradient(180deg, #bd5265, #85364b); outline: 2px solid #e6c6a155; outline-offset: 3px; }
+    .bottom-bar { min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid #52333d; background: #21171e; color: var(--muted); font-size: 10px; }
+    .bottom-bar strong { color: #e4c4ae; font-weight: 500; }
     button { font: inherit; }
-    #restart { padding: 7px 10px; border: 1px solid #536261; border-radius: 4px; background: #202c2e; color: var(--ink); cursor: pointer; }
-    #restart:hover { border-color: var(--mint); color: var(--mint); }
+    #restart { padding: 7px 10px; border: 1px solid #68404a; border-radius: 2px; background: #2b1d25; color: var(--ink); cursor: pointer; }
+    #restart:hover, #restart:focus-visible { border-color: var(--blood); color: #ffc0b8; outline: 2px solid #d65b6940; outline-offset: 2px; }
     .guide { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
-    .guide-item { padding: 11px 13px; border: 1px solid #2d3b3d; border-radius: 5px; background: #151e20b8; color: var(--muted); font-size: 10px; line-height: 1.6; }
-    .guide-item b { display: block; margin-bottom: 3px; color: #d9e7dd; font-size: 10px; font-weight: 600; }
-    .key { display: inline-block; padding: 1px 5px; border: 1px solid #52615f; border-radius: 3px; background: #202b2d; color: #d8e6dc; }
+    .guide-item { padding: 11px 13px; border: 1px solid #49303a; border-top-color: #70404b; border-radius: 2px; background: linear-gradient(145deg, #211820e8, #151219e8); color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .guide-item b { display: block; margin-bottom: 5px; color: #e7cdbb; font-size: 9px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+    .key { display: inline-block; padding: 1px 5px; border: 1px solid #64434a; border-radius: 2px; background: #2c2026; color: #f0dbce; }
     .touch-controls { display: none; justify-content: space-between; align-items: center; padding: 8px 12px 12px; }
     .touch-group { display: flex; gap: 8px; }
-    .touch-button { min-width: 46px; height: 42px; border: 1px solid #52615f; border-radius: 5px; background: #202b2d; color: var(--ink); font-size: 14px; touch-action: none; }
-    .touch-button.active { background: #38564a; border-color: var(--mint); }
+    .touch-button { min-width: 46px; height: 42px; border: 1px solid #68404a; border-radius: 2px; background: #2b1d25; color: var(--ink); font-size: 14px; touch-action: none; }
+    .touch-button.active { background: #713044; border-color: var(--blood); }
     @media (max-width: 600px) {
-      body { padding: 24px 12px 30px; }
-      .intro { margin-bottom: 18px; font-size: 12px; }
+      body { padding: 20px 12px 30px; }
+      .masthead { margin-bottom: 14px; padding: 18px 16px; }
+      .intro { font-size: 11px; }
       .hud { padding: 9px 10px; font-size: 9px; }
       .health-track { width: min(220px, 62vw); }
       .bottom-bar { font-size: 9px; }
@@ -66,9 +78,10 @@
 </head>
 <body>
   <main class="page">
-    <p class="eyebrow">A small playable prototype</p>
-    <h1>Below the Surface</h1>
-    <p class="intro">A first pass at a side-scrolling journey through a deep tunnel. The character and creatures are stand-ins for now — run, jump, explore, and see how the world follows you.</p>
+    <header class="masthead">
+      <h1>Below the Surface</h1>
+      <p class="intro">The Maw waits beneath the stone. Descend into its dark tunnels, search for a weapon, and survive whatever watches from the shadows.</p>
+    </header>
 
     <section class="game-shell" aria-label="Sidescrolling tunnel game">
       <div class="hud">
@@ -79,6 +92,14 @@
       </div>
       <div class="screen">
         <canvas id="game" width="480" height="270" aria-label="Pixel art tunnel. Use the controls below to move and fight." role="img"></canvas>
+        <div id="title-screen" class="title-screen" role="dialog" aria-modal="true" aria-labelledby="title-screen-heading">
+          <div class="title-card">
+            <p class="title-kicker">A descent into the dark</p>
+            <h2 id="title-screen-heading">Enter the Maw</h2>
+            <p>Find your footing. Take up the bone. Keep moving.</p>
+            <button id="start-game" type="button">Start game</button>
+          </div>
+        </div>
         <span class="screen-note" id="area-note">The Maw · 01</span>
       </div>
       <div class="touch-controls" aria-label="Touch game controls">
@@ -116,6 +137,8 @@
       const WORLD = 4100;
       const keys = new Set();
       const touch = new Set();
+      const titleScreen = document.getElementById('title-screen');
+      const startButton = document.getElementById('start-game');
       const floorBones = [
         { x: 125, h: 39, w: 13 }, { x: 250, h: 26, w: 10 }, { x: 355, h: 58, w: 20 },
         { x: 535, h: 31, w: 11 }, { x: 690, h: 62, w: 21 }, { x: 860, h: 28, w: 10 },
@@ -173,6 +196,7 @@
       let enemies;
       let camera = 0;
       let ended = false;
+      let gameStarted = false;
       let lastTime = 0;
       let attackTime = 0;
       let messageTime = 0;
@@ -206,6 +230,8 @@
       }
 
       function reset() {
+        gameStarted = false;
+        titleScreen.hidden = false;
         player = { x: 228, y: -42, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: 100, hurt: 0, onGround: false, hasWeapon: false };
         enemies = createEnemies();
         camera = 0;
@@ -223,7 +249,7 @@
         messageTime = 0;
         keys.clear();
         touch.clear();
-        ui.message.innerHTML = '<strong>Keep moving.</strong> The tunnel goes deeper.';
+        ui.message.innerHTML = '<strong>The Maw awaits.</strong> Begin when ready.';
         updateHud();
       }
 
@@ -259,6 +285,7 @@
       }
 
       function update(dt) {
+        if (!gameStarted) return;
         if (introActive) {
           updateIntro(dt);
           return;
@@ -1033,6 +1060,10 @@
 
       function draw(time) {
         ctx.clearRect(0, 0, W, H);
+        if (!gameStarted) {
+          drawIntroScene(time);
+          return;
+        }
         if (introActive) {
           drawIntroScene(time);
         } else {
@@ -1087,6 +1118,7 @@
       }
 
       window.addEventListener('keydown', (event) => {
+        if (!gameStarted) return;
         const key = keyName(event);
         if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(key)) event.preventDefault();
         keys.add(key);
@@ -1099,6 +1131,7 @@
         const action = button.dataset.action;
         const release = () => { touch.delete(action); button.classList.remove('active'); };
         button.addEventListener('pointerdown', (event) => {
+          if (!gameStarted) return;
           event.preventDefault();
           touch.add(action);
           button.classList.add('active');
@@ -1109,6 +1142,11 @@
         button.addEventListener('pointerup', release);
         button.addEventListener('pointercancel', release);
         button.addEventListener('lostpointercapture', release);
+      });
+      startButton.addEventListener('click', () => {
+        gameStarted = true;
+        titleScreen.hidden = true;
+        lastTime = 0;
       });
       document.getElementById('restart').addEventListener('click', reset);
       reset();
