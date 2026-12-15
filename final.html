@@ -28,14 +28,14 @@
     .eyebrow { margin: 0 0 10px; color: var(--mint); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; }
     h1 { margin: 0; font-size: clamp(24px, 5vw, 42px); line-height: 1.1; letter-spacing: -.06em; }
     .intro { max-width: 650px; margin: 12px 0 24px; color: #b1bfba; font-size: 13px; line-height: 1.7; }
-    .game-shell { overflow: hidden; border: 1px solid #594149; border-radius: 8px; background: #171116; box-shadow: 0 24px 70px #0008; }
+    .game-shell { overflow: hidden; border: 1px solid #72515a; border-radius: 8px; background: #21171e; box-shadow: 0 24px 70px #0008; }
     .hud { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 16px; border-bottom: 1px solid #364344; background: #1a2426; font-size: 11px; }
     .hud-group { display: flex; align-items: center; gap: 18px; }
     .label { color: #899a95; text-transform: uppercase; letter-spacing: .12em; }
     .value { color: var(--ink); margin-left: 6px; }
     #health { color: #ef9b8b; letter-spacing: .15em; }
     #status { color: var(--mint); }
-    .screen { position: relative; background: #171116; }
+    .screen { position: relative; background: #21171e; }
     canvas { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; }
     .screen-note { position: absolute; right: 12px; top: 10px; color: #d7e3d8a6; font-size: 9px; letter-spacing: .12em; pointer-events: none; text-transform: uppercase; }
     .bottom-bar { min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid #364344; color: var(--muted); font-size: 10px; }
@@ -119,6 +119,27 @@
       const keys = new Set();
       const touch = new Set();
       const crystals = [310, 780, 1380, 2040, 2740];
+      const floorBones = [
+        { x: 125, h: 17, w: 6 }, { x: 355, h: 10, w: 4 }, { x: 690, h: 21, w: 7 },
+        { x: 1040, h: 13, w: 5 }, { x: 1280, h: 18, w: 6 }, { x: 1660, h: 11, w: 4 },
+        { x: 1850, h: 23, w: 7 }, { x: 2280, h: 14, w: 5 }, { x: 2630, h: 19, w: 6 },
+        { x: 2910, h: 11, w: 4 }, { x: 3420, h: 22, w: 7 }, { x: 3890, h: 15, w: 5 }
+      ];
+      const ceilingBones = [
+        { x: 190, h: 14, w: 5 }, { x: 560, h: 21, w: 7 }, { x: 960, h: 12, w: 4 },
+        { x: 1210, h: 18, w: 6 }, { x: 1510, h: 11, w: 4 }, { x: 1810, h: 22, w: 7 },
+        { x: 2240, h: 15, w: 5 }, { x: 2510, h: 20, w: 6 }, { x: 2860, h: 12, w: 4 },
+        { x: 3330, h: 21, w: 7 }, { x: 3630, h: 14, w: 5 }, { x: 3970, h: 18, w: 6 }
+      ];
+      const floorEyes = [270, 840, 1430, 2130, 2780, 3540];
+      const ceilingEyes = [430, 1080, 1960, 2450, 3190, 3820];
+      const backgroundEyes = [
+        { x: 145, y: 112, s: 1.1 }, { x: 390, y: 164, s: 0.8 }, { x: 700, y: 126, s: 1.2 },
+        { x: 1010, y: 180, s: 0.8 }, { x: 1290, y: 104, s: 1 }, { x: 1580, y: 154, s: 1.3 },
+        { x: 1890, y: 120, s: 0.8 }, { x: 2190, y: 177, s: 1.1 }, { x: 2510, y: 111, s: 1.2 },
+        { x: 2810, y: 148, s: 0.9 }, { x: 3130, y: 177, s: 1.1 }, { x: 3440, y: 118, s: 1.3 },
+        { x: 3740, y: 162, s: 0.8 }, { x: 4020, y: 105, s: 1 }
+      ];
       const platforms = [
         { x: 250, y: 174, w: 68 }, { x: 370, y: 142, w: 68 }, { x: 490, y: 172, w: 68 },
         { x: 760, y: 174, w: 68 }, { x: 880, y: 142, w: 68 }, { x: 1000, y: 172, w: 68 },
@@ -304,26 +325,86 @@
         ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
       }
 
-      function drawBackground() {
+      function drawBackground(time) {
         const gradient = ctx.createLinearGradient(0, 0, 0, FLOOR);
-        gradient.addColorStop(0, '#171116');
-        gradient.addColorStop(1, '#352027');
+        gradient.addColorStop(0, '#33232d');
+        gradient.addColorStop(1, '#52323a');
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, W, H);
 
         for (let i = 0; i < 13; i++) {
           const x = ((i * 91 - camera * 0.22) % (W + 100) + W + 100) % (W + 100) - 30;
           const height = 28 + (i * 37 % 45);
-          rect(x, 0, 18 + i % 4 * 5, height, i % 2 ? '#38232d' : '#2c1c25');
-          rect(x + 5, height - 4, 7, 9, '#24171f');
+          rect(x, 0, 18 + i % 4 * 5, height, i % 2 ? '#573741' : '#49303a');
+          rect(x + 5, height - 4, 7, 9, '#38232d');
         }
         const glow = ctx.createRadialGradient(330, 110, 2, 330, 110, 110);
-        glow.addColorStop(0, '#ed596522');
-        glow.addColorStop(1, '#ed596500');
+        glow.addColorStop(0, '#ed7c7d30');
+        glow.addColorStop(1, '#ed7c7d00');
         ctx.fillStyle = glow;
         ctx.fillRect(210, 0, 240, 220);
 
+        for (const eye of backgroundEyes) {
+          const x = eye.x - camera * 0.18;
+          if (x > -20 && x < W + 20) {
+            drawEye(x, eye.y, eye.s, time + eye.x);
+          }
+        }
         drawCeiling();
+      }
+
+      function drawEye(x, y, scale, time = 0) {
+        const blink = Math.sin(time * 0.0017) > 0.985;
+        const w = 12 * scale;
+        const h = (blink ? 2 : 7) * scale;
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(y));
+        ctx.fillStyle = '#291b24';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, w * 0.72, h * 0.95, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (!blink) {
+          ctx.fillStyle = '#c98282';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, w * 0.5, h * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#301c29';
+          ctx.beginPath();
+          ctx.ellipse(w * 0.08, 0, w * 0.19, h * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+          rect(-w * 0.16, -h * 0.28, Math.max(1, scale * 2), Math.max(1, scale * 2), '#f1d8ce');
+        } else {
+          rect(-w * 0.55, -h * 0.15, w * 1.1, Math.max(1, scale * 2), '#9d4b58');
+        }
+        ctx.restore();
+      }
+
+      function drawBoneSpike(x, baseY, height, width, direction) {
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(baseY));
+        ctx.scale(1, -direction);
+        ctx.beginPath();
+        ctx.moveTo(-width, 0);
+        ctx.lineTo(-width * 0.6, -height * 0.2);
+        ctx.lineTo(-width * 0.35, -height * 0.58);
+        ctx.lineTo(-width * 0.18, -height * 0.78);
+        ctx.lineTo(-width * 0.46, -height * 0.82);
+        ctx.lineTo(-width * 0.42, -height * 0.94);
+        ctx.lineTo(-width * 0.14, -height);
+        ctx.lineTo(width * 0.14, -height);
+        ctx.lineTo(width * 0.42, -height * 0.94);
+        ctx.lineTo(width * 0.46, -height * 0.82);
+        ctx.lineTo(width * 0.18, -height * 0.78);
+        ctx.lineTo(width * 0.35, -height * 0.58);
+        ctx.lineTo(width * 0.52, -height * 0.23);
+        ctx.lineTo(width, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#d9aaa0';
+        ctx.fill();
+        rect(-width, -2, width * 2, 3, '#e8c1b5');
+        rect(-width * 0.38, -height * 0.52, Math.max(2, width * 0.45), height * 0.25, '#bd777a');
+        rect(-width * 0.5, -height * 0.82, width, Math.max(2, height * 0.14), '#f5e1d4');
+        ctx.restore();
       }
 
       function drawCeiling() {
@@ -342,30 +423,56 @@
           ctx.lineTo(x, depth);
         }
         ctx.closePath();
-        ctx.fillStyle = '#38232d';
+        ctx.fillStyle = '#573741';
         ctx.fill();
 
         for (let tile = firstTile; tile <= firstTile + Math.ceil(W / tileWidth); tile++) {
           const x = (tile - firstTile) * tileWidth + startX;
           const depth = 38 + ((tile * 17 % 19) + 19) % 19;
-          if (tile % 3 === 0) rect(x + 4, depth + 5, 5, 7, '#492934');
-          if (tile % 4 === 1) rect(x + 16, depth + 4, 3, 5, '#2b1b24');
+          if (tile % 3 === 0) rect(x + 4, depth + 5, 5, 7, '#70434a');
+          if (tile % 4 === 1) rect(x + 16, depth + 4, 3, 5, '#422a34');
+        }
+        for (const bone of ceilingBones) {
+          const x = bone.x - camera;
+          if (x < -bone.w || x > W + bone.w) continue;
+          const tile = Math.floor(bone.x / tileWidth);
+          const depth = 38 + ((tile * 17 % 19) + 19) % 19;
+          drawBoneSpike(x, depth + 8, bone.h, bone.w * 0.55, 1);
+        }
+        for (const x of ceilingEyes) {
+          const screenX = x - camera;
+          if (screenX > -20 && screenX < W + 20) {
+            const tile = Math.floor(x / tileWidth);
+            const depth = 38 + ((tile * 17 % 19) + 19) % 19;
+            drawEye(screenX, depth + 10, 0.8, x);
+          }
         }
       }
 
       function drawGround() {
-        rect(0, FLOOR, W, H - FLOOR, '#38232d');
-        rect(0, FLOOR, W, 4, '#bd6970');
+        rect(0, FLOOR, W, H - FLOOR, '#52323a');
+        rect(0, FLOOR, W, 4, '#d08a85');
         const offset = -(camera % 24);
         for (let x = offset; x < W; x += 24) {
-          rect(x, FLOOR + 5, 23, 12, '#492934');
-          rect(x + 2, FLOOR + 6, 8, 2, '#70404a');
-          rect(x + 12, FLOOR + 21, 13, 8, '#291b24');
-          rect(x + 5, FLOOR + 31, 2, 2, '#9d4b58');
+          rect(x, FLOOR + 5, 23, 12, '#70434a');
+          rect(x + 2, FLOOR + 6, 8, 2, '#89515a');
+          rect(x + 12, FLOOR + 21, 13, 8, '#38232d');
+          rect(x + 5, FLOOR + 31, 2, 2, '#b7666b');
         }
         for (let i = 0; i < 24; i++) {
           const x = ((i * 53 - camera) % (W + 30) + W + 30) % (W + 30) - 10;
-          rect(x, FLOOR - 3, 6 + i % 3 * 3, 3, i % 2 ? '#9d4b58' : '#d39a91');
+          rect(x, FLOOR - 3, 6 + i % 3 * 3, 3, i % 2 ? '#b7666b' : '#e0aaa0');
+        }
+        for (const bone of floorBones) {
+          const x = bone.x - camera;
+          if (x < -bone.w || x > W + bone.w) continue;
+          drawBoneSpike(x, FLOOR + 1, bone.h, bone.w * 0.55, -1);
+        }
+        for (const x of floorEyes) {
+          const screenX = x - camera;
+          if (screenX > -20 && screenX < W + 20) {
+            drawEye(screenX, FLOOR + 9, 0.85, x);
+          }
         }
       }
 
@@ -373,9 +480,9 @@
         for (const platform of platforms) {
           const x = Math.round(platform.x - camera);
           if (x + platform.w < 0 || x > W) continue;
-          rect(x, platform.y, platform.w, 6, '#492934');
-          rect(x, platform.y, platform.w, 2, '#d08a85');
-          rect(x + 5, platform.y + 3, platform.w - 10, 2, '#70404a');
+          rect(x, platform.y, platform.w, 6, '#70434a');
+          rect(x, platform.y, platform.w, 2, '#e0aaa0');
+          rect(x + 5, platform.y + 3, platform.w - 10, 2, '#89515a');
         }
       }
 
@@ -597,7 +704,7 @@
 
       function draw(time) {
         ctx.clearRect(0, 0, W, H);
-        drawBackground();
+        drawBackground(time);
         drawGround();
         drawPlatforms();
         crystals.forEach((x, i) => drawCrystal(x, time * 0.004 + i, collected.has(i)));
