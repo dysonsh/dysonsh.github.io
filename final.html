@@ -157,7 +157,13 @@
 
       function reset() {
         player = { x: 36, y: FLOOR - 28, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: 3, hurt: 0, onGround: true };
-        enemies = initialEnemies.map((enemy, index) => ({ ...enemy, home: enemy.x, dir: index % 2 ? -1 : 1, alive: true }));
+        enemies = initialEnemies.map((enemy, index) => ({
+          ...enemy,
+          home: enemy.x,
+          dir: index % 2 ? -1 : 1,
+          variant: index % 3,
+          alive: true
+        }));
         collected = new Set();
         camera = 0;
         ended = false;
@@ -186,7 +192,7 @@
           if (!enemy.alive) continue;
           const dx = enemy.x - (player.x + player.w / 2);
           const enemyFloor = enemy.platform === undefined ? FLOOR : platforms[enemy.platform].y;
-          const verticalOverlap = player.y + 16 > enemyFloor - 20 && player.y + 5 < enemyFloor;
+          const verticalOverlap = player.y + player.h > enemyFloor - 30 && player.y < enemyFloor;
           if (Math.abs(dx) < 34 && Math.sign(dx || player.face) === player.face && verticalOverlap) {
             enemy.alive = false;
             hit = true;
@@ -240,8 +246,8 @@
           enemy.x += enemy.dir * 0.42;
           if (enemy.x < enemy.min || enemy.x > enemy.max) enemy.dir *= -1;
           const enemyFloor = enemy.platform === undefined ? FLOOR : platforms[enemy.platform].y;
-          const overlapsEnemy = player.x < enemy.x + 8 && player.x + player.w > enemy.x - 8
-            && player.y < enemyFloor && player.y + player.h > enemyFloor - 20;
+          const overlapsEnemy = player.x < enemy.x + 13 && player.x + player.w > enemy.x - 13
+            && player.y < enemyFloor && player.y + player.h > enemyFloor - 30;
           const near = overlapsEnemy;
           if (near && player.hurt <= 0) {
             player.health -= 1;
@@ -373,15 +379,107 @@
       function drawEnemy(enemy, time) {
         if (!enemy.alive) return;
         const x = Math.round(enemy.x - camera);
-        if (x < -22 || x > W + 22) return;
+        if (x < -30 || x > W + 30) return;
         const floor = enemy.platform === undefined ? FLOOR : platforms[enemy.platform].y;
-        const bounce = Math.floor(Math.sin(time * 0.008 + enemy.home) * 1.5);
-        rect(x - 8, floor - 15 + bounce, 16, 12, '#c77955');
-        rect(x - 5, floor - 20 + bounce, 10, 7, '#db9565');
-        rect(x - 5, floor - 19 + bounce, 3, 3, '#fff0b0');
-        rect(x + 2, floor - 19 + bounce, 3, 3, '#fff0b0');
-        rect(x - 7, floor - 3, 5, 3, '#7b493c');
-        rect(x + 2, floor - 3, 5, 3, '#7b493c');
+        const sway = Math.sin(time * (enemy.variant === 1 ? 0.006 : 0.004) + enemy.home);
+        const bob = Math.round(Math.sin(time * 0.008 + enemy.home) * 1.2);
+        const shadow = '#682637';
+        const body = '#bd4555';
+        const light = '#ed7c7d';
+        const glow = '#f13c46';
+        const bone = '#f1d8ce';
+
+        ctx.save();
+        ctx.translate(x, floor + bob);
+        ctx.scale(enemy.dir, 1);
+        const p = (px, py, w, h, color) => rect(px, py, w, h, color);
+
+        if (enemy.variant === 0) {
+          p(-8, -24, 15, 13, shadow);
+          p(-7, -27, 11, 12, body);
+          p(-5, -28, 8, 4, light);
+          p(-3, -23, 3, 3, '#531e31');
+          p(3, -23, 3, 3, '#531e31');
+          p(-2, -22, 2, 2, glow);
+          p(4, -22, 2, 2, glow);
+          p(-6, -17, 12, 12, body);
+          p(-8, -14, 16, 9, light);
+          p(-5, -13, 5, 9, body);
+          p(1, -12, 4, 8, shadow);
+          p(-6, -7, 4, 7, body);
+          p(3, -6, 4, 6, body);
+          p(-11, -5, 7, 3, glow);
+          p(2, -3, 8, 3, glow);
+          p(-7, -31, 3, 5, bone);
+          p(-9, -34, 3, 5, bone);
+          p(-6, -37, 3, 5, bone);
+          p(4, -31, 3, 5, bone);
+          p(6, -34, 3, 5, bone);
+          p(6 + Math.round(sway), -17, 3, 7, light);
+          p(8 + Math.round(sway), -12, 3, 7, body);
+          p(10 + Math.round(sway), -7, 3, 6, glow);
+          p(-11, -19, 3, 4, bone);
+          p(-14, -17, 3, 4, bone);
+        } else if (enemy.variant === 1) {
+          p(-14, -13, 27, 8, shadow);
+          p(-12, -16, 22, 9, body);
+          p(-9, -19, 13, 9, light);
+          p(-8, -22, 10, 7, body);
+          p(-6, -24, 7, 5, light);
+          p(-5, -21, 2, 3, '#531e31');
+          p(0, -21, 2, 3, '#531e31');
+          p(-5, -20, 1, 2, glow);
+          p(0, -20, 1, 2, glow);
+          p(-14, -12, 12, 3, body);
+          p(-18, -10, 13, 3, light);
+          p(-22, -8, 12, 3, body);
+          p(4, -12, 11, 3, body);
+          p(12, -10, 12, 3, light);
+          p(20, -8, 8, 3, body);
+          p(-9, -7, 5, 5, body);
+          p(-13, -3, 8, 3, glow);
+          p(7, -7, 5, 5, body);
+          p(5, -3, 9, 3, glow);
+          p(-8, -28, 3, 5, bone);
+          p(-10, -31, 3, 5, bone);
+          p(-11, -34, 3, 5, bone);
+          p(2, -26, 3, 5, bone);
+          p(4, -29, 3, 5, bone);
+          p(-14, -20, 4, 3, bone);
+          p(-17, -22, 4, 3, bone);
+        } else {
+          p(-8, -25, 16, 13, shadow);
+          p(-7, -28, 12, 12, body);
+          p(-5, -29, 8, 5, light);
+          p(-4, -24, 3, 3, '#531e31');
+          p(2, -24, 3, 3, '#531e31');
+          p(-3, -23, 2, 2, glow);
+          p(3, -23, 2, 2, glow);
+          p(-8, -17, 16, 12, body);
+          p(-5, -16, 9, 10, light);
+          p(-10, -13, 5, 10, shadow);
+          p(5, -13, 5, 9, body);
+          p(-6, -7, 5, 7, body);
+          p(3, -7, 5, 7, shadow);
+          p(-9, -2, 9, 3, glow);
+          p(1, -2, 9, 3, glow);
+          p(-7, -31, 3, 5, bone);
+          p(-9, -34, 3, 5, bone);
+          p(4, -31, 3, 5, bone);
+          p(6, -34, 3, 5, bone);
+          p(-13, -16, 5, 4, bone);
+          p(-16, -18, 5, 4, bone);
+          p(-18, -20, 4, 4, bone);
+          p(6, -16, 5, 3, body);
+          p(10, -17, 5, 3, light);
+          p(14, -18, 5, 3, body);
+          p(18, -19, 5, 3, light);
+          p(20, -20, 4, 3, glow);
+          p(15, -15, 5, 3, shadow);
+          p(18, -14, 5, 3, body);
+        }
+
+        ctx.restore();
       }
 
       function drawPlayer(time) {
