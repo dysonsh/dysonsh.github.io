@@ -361,9 +361,12 @@
             player.y = FLOOR - player.h;
             player.vy = 0;
             player.onGround = true;
-            introPhase = 'getup';
+            introPhase = 'landed';
             introTime = 0;
           }
+        } else if (introPhase === 'landed' && introTime >= 1.6) {
+          introPhase = 'getup';
+          introTime = 0;
         } else if (introPhase === 'getup' && introTime >= 0.85) {
           introPhase = 'look';
           introTime = 0;
@@ -884,13 +887,17 @@
         const px = Math.round(player.x - camera);
         const py = Math.round(player.y);
         if (player.hurt > 0 && Math.floor(time / 90) % 2 === 0) return;
+        if (introActive && introPhase === 'landed') {
+          drawPronePlayer(px, py, time);
+          return;
+        }
         const introWalking = introActive && ['look', 'approach', 'leave'].includes(introPhase)
           && Math.abs(player.vx) > 0.2;
         const moving = player.onGround && (Math.abs(player.vx) > 0.2 || introWalking);
         const sprinting = moving && isDown('shift', 'sprint');
         const jumping = !player.onGround;
         const gettingUp = introActive && introPhase === 'getup';
-        const crouch = gettingUp ? 1 - Math.min(1, introTime / 0.85) * 0.35 : 1;
+        const crouch = gettingUp ? 0.68 + Math.min(1, introTime / 0.85) * 0.32 : 1;
         const gaitRate = sprinting ? 0.034 : 0.018;
         const gait = moving ? Math.sin(time * gaitRate) : 0;
         const bob = moving ? Math.abs(Math.sin(time * gaitRate)) * (sprinting ? 1.5 : 1) : 0;
@@ -1002,6 +1009,25 @@
         pixel(8, 11, 7, 2, '#241a51');
         pixel(6, 15, 2, 4, '#654797');
         ctx.restore();
+      }
+
+      function drawPronePlayer(px, py, time) {
+        const settle = Math.sin(time * 0.004) * 0.35;
+        const baseY = py + 18 + settle;
+        rect(px - 8, baseY + 9, 36, 2, '#6d3042');
+        rect(px - 3, baseY + 2, 20, 10, '#21183a');
+        rect(px + 1, baseY, 15, 9, '#39266f');
+        rect(px + 4, baseY - 2, 11, 6, '#50358a');
+        rect(px - 4, baseY + 4, 9, 7, '#30225f');
+        rect(px - 7, baseY + 8, 8, 4, '#17132b');
+        rect(px + 15, baseY + 3, 10, 7, '#30225f');
+        rect(px + 22, baseY + 6, 8, 4, '#17132b');
+        rect(px + 9, baseY - 3, 7, 5, '#d8b98c');
+        rect(px + 7, baseY - 5, 10, 5, '#211b45');
+        rect(px + 8, baseY - 7, 8, 3, '#17152c');
+        rect(px + 17, baseY + 6, 8, 3, '#251c53');
+        rect(px + 3, baseY + 1, 4, 6, '#39266f');
+        rect(px + 1, baseY - 1, 4, 5, '#30225f');
       }
 
       function draw(time) {
