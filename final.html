@@ -180,6 +180,11 @@
       let lastTime = 0;
       let attackTime = 0;
       let messageTime = 0;
+      let introActive = true;
+      let introPhase = 'fall';
+      let introTime = 0;
+      let transitionTime = 0;
+      const introBone = { x: 330, h: 18, w: 6, taken: false };
 
       const ui = {
         health: document.getElementById('health'),
@@ -189,7 +194,7 @@
       };
 
       function reset() {
-        player = { x: 36, y: FLOOR - 28, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: 3, hurt: 0, onGround: true };
+        player = { x: 228, y: -42, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: 3, hurt: 0, onGround: false, hasWeapon: false };
         enemies = initialEnemies.map((enemy, index) => ({
           ...enemy,
           home: enemy.x,
@@ -203,8 +208,15 @@
         collected = new Set();
         camera = 0;
         ended = false;
+        introActive = true;
+        introPhase = 'fall';
+        introTime = 0;
+        transitionTime = 0;
+        introBone.taken = false;
         attackTime = 0;
         messageTime = 0;
+        keys.clear();
+        touch.clear();
         ui.message.innerHTML = '<strong>Keep moving.</strong> The tunnel goes deeper.';
         updateHud();
       }
@@ -214,14 +226,14 @@
       }
 
       function jump() {
-        if (player.onGround && !ended) {
+        if (!introActive && transitionTime <= 0 && player.onGround && !ended) {
           player.vy = -7.4;
           player.onGround = false;
         }
       }
 
       function attack() {
-        if (ended || attackTime > 0) return;
+        if (introActive || transitionTime > 0 || !player.hasWeapon || ended || attackTime > 0) return;
         attackTime = 0.28;
         let hit = false;
         for (const enemy of enemies) {
@@ -241,6 +253,14 @@
       }
 
       function update(dt) {
+        if (introActive) {
+          updateIntro(dt);
+          return;
+        }
+        if (transitionTime > 0) {
+          transitionTime = Math.max(0, transitionTime - dt);
+          return;
+        }
         if (ended) return;
         const move = (isDown('right', 'd', 'arrowright') ? 1 : 0) - (isDown('left', 'a', 'arrowleft') ? 1 : 0);
         const speed = isDown('shift', 'sprint') ? 2.25 : 1.5;
@@ -326,6 +346,73 @@
         updateHud();
       }
 
+      function updateIntro(dt) {
+        const step = Math.min(2.4, dt * 60);
+        introTime += dt;
+        player.vx = 0;
+
+        if (introPhase === 'fall') {
+          player.vy += 0.32 * step;
+          player.y += player.vy * step;
+          if (player.y + player.h >= FLOOR) {
+            player.y = FLOOR - player.h;
+            player.vy = 0;
+            player.onGround = true;
+            introPhase = 'getup';
+            introTime = 0;
+          }
+        } else if (introPhase === 'getup' && introTime >= 0.85) {
+          introPhase = 'look';
+          introTime = 0;
+          player.face = -1;
+        } else if (introPhase === 'look') {
+          if (introTime >= 0.55) player.face = 1;
+          if (introTime >= 1.15) {
+            introPhase = 'approach';
+            introTime = 0;
+          }
+        } else if (introPhase === 'approach') {
+          player.x = Math.min(introBone.x - player.w - 8, player.x + 1.05 * step);
+          if (player.x >= introBone.x - player.w - 8) {
+            introPhase = 'pickup';
+            introTime = 0;
+          }
+        } else if (introPhase === 'pickup') {
+          if (introTime >= 0.68) {
+            player.hasWeapon = true;
+            introBone.taken = true;
+          }
+          if (introTime >= 1.1) {
+            introPhase = 'leave';
+            introTime = 0;
+          }
+        } else if (introPhase === 'leave') {
+          player.x += 1.8 * step;
+          if (player.x > W + 12) {
+            introActive = false;
+            transitionTime = 0.6;
+            player = { x: 36, y: FLOOR - 28, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: player.health, hurt: 0, onGround: true, hasWeapon: true };
+            enemies = initialEnemies.map((enemy, index) => ({
+              ...enemy,
+              home: enemy.x,
+              dir: index % 2 ? -1 : 1,
+              face: index % 2 ? -1 : 1,
+              variant: index % 3,
+              attackTime: 0,
+              attackCooldown: index * 0.22,
+              alive: true
+            }));
+            collected = new Set();
+            camera = 0;
+            ended = false;
+            attackTime = 0;
+            messageTime = 0;
+            ui.message.innerHTML = '<strong>Keep moving.</strong> The tunnel goes deeper.';
+            updateHud();
+          }
+        }
+      }
+
       function updateHud() {
         ui.health.textContent = Array.from({ length: 3 }, (_, i) => i < player.health ? '♥' : '♡').join(' ');
         ui.finds.textContent = `${collected.size} / ${crystals.length}`;
@@ -337,7 +424,7 @@
         ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
       }
 
-      function drawBackground(time) {
+      function drawBackground(time, ceilingHole = null) {
         const gradient = ctx.createLinearGradient(0, 0, 0, FLOOR);
         gradient.addColorStop(0, '#3d2635');
         gradient.addColorStop(0.55, '#542b3b');
@@ -410,7 +497,17 @@
             drawEye(x, eye.y, eye.s, time + eye.x);
           }
         }
-        drawCeiling();
+        if (ceilingHole) {
+          const shaft = ctx.createLinearGradient(ceilingHole.x, 0, ceilingHole.x + ceilingHole.w, 0);
+          shaft.addColorStop(0, '#2b1929');
+          shaft.addColorStop(0.5, '#533044');
+          shaft.addColorStop(1, '#2b1929');
+          ctx.fillStyle = shaft;
+          ctx.fillRect(ceilingHole.x, 0, ceilingHole.w, 62);
+          rect(ceilingHole.x + 8, 0, 3, 52, '#c15d70');
+          rect(ceilingHole.x + ceilingHole.w - 13, 0, 4, 46, '#a84760');
+        }
+        drawCeiling(ceilingHole);
       }
 
       function drawEye(x, y, scale, time = 0) {
@@ -472,7 +569,7 @@
         ctx.restore();
       }
 
-      function drawCeiling() {
+      function drawCeiling(hole = null) {
         const segmentWidth = 12;
         const firstSegment = Math.floor(camera / segmentWidth);
         const screenOffset = -(camera % segmentWidth);
@@ -490,7 +587,12 @@
         }
         ctx.closePath();
         ctx.fillStyle = '#a93e55';
-        ctx.fill();
+        if (hole) {
+          ctx.rect(hole.x, 0, hole.w, 64);
+          ctx.fill('evenodd');
+        } else {
+          ctx.fill();
+        }
 
         ctx.beginPath();
         for (let segment = 0; segment <= segmentCount; segment++) {
@@ -516,6 +618,7 @@
         for (const bone of ceilingBones) {
           const x = bone.x - camera;
           if (x < -bone.w || x > W + bone.w) continue;
+          if (hole && x > hole.x - bone.w && x < hole.x + hole.w + bone.w) continue;
           const worldSegment = Math.floor(bone.x / segmentWidth);
           const ridge = Math.sin(worldSegment * 1.7) * 2
             + Math.sin(worldSegment * 0.63) * 2
@@ -524,7 +627,7 @@
         }
       }
 
-      function drawGround() {
+      function drawGround(excludeBoneX = null) {
         const segmentWidth = 12;
         const firstSegment = Math.floor(camera / segmentWidth);
         const screenOffset = -(camera % segmentWidth);
@@ -566,8 +669,34 @@
         for (const bone of floorBones) {
           const x = bone.x - camera;
           if (x < -bone.w || x > W + bone.w) continue;
+          if (excludeBoneX !== null && Math.abs(bone.x - excludeBoneX) < 48) continue;
           drawBoneSpike(x, FLOOR + 3, bone.h, bone.w * 0.72, -1);
         }
+      }
+
+      function drawIntroBone(time) {
+        if (introBone.taken) return;
+        const x = introBone.x - camera;
+        if (introPhase === 'pickup' && introTime > 0.24) {
+          const lift = Math.min(1, (introTime - 0.24) / 0.46);
+          ctx.save();
+          ctx.translate(x - lift * 9, FLOOR - 5 - lift * 25);
+          ctx.rotate(-lift * 1.15);
+          rect(-2, -introBone.h, 4, introBone.h, '#f1eadc');
+          rect(-4, -introBone.h + 3, 8, 4, '#fffdf5');
+          rect(-4, -5, 8, 5, '#c6b7aa');
+          ctx.restore();
+        } else {
+          drawBoneSpike(x, FLOOR + 3, introBone.h, introBone.w * 0.72, -1);
+        }
+      }
+
+      function drawIntroScene(time) {
+        const hole = { x: 178, w: 124 };
+        drawBackground(time, hole);
+        drawGround(introBone.x);
+        drawIntroBone(time);
+        drawPlayer(time);
       }
 
       function drawPlatforms() {
@@ -745,11 +874,14 @@
         const moving = player.onGround && Math.abs(player.vx) > 0.2;
         const sprinting = moving && isDown('shift', 'sprint');
         const jumping = !player.onGround;
+        const gettingUp = introActive && introPhase === 'getup';
+        const crouch = gettingUp ? 1 - Math.min(1, introTime / 0.85) * 0.35 : 1;
         const gaitRate = sprinting ? 0.034 : 0.018;
         const gait = moving ? Math.sin(time * gaitRate) : 0;
         const bob = moving ? Math.abs(Math.sin(time * gaitRate)) * (sprinting ? 1.5 : 1) : 0;
         ctx.save();
-        ctx.translate(px + player.w / 2, py + bob);
+        ctx.translate(px + player.w / 2, py + player.h * (1 - crouch) + bob);
+        ctx.scale(1, crouch);
         if (sprinting) ctx.rotate(-0.07);
         ctx.scale(player.face, 1);
         const pixel = (x, y, w, h, color) => rect(x - 12, y, w, h, color);
@@ -760,16 +892,26 @@
           : 0.35 - 0.35 * ((attackProgress - 0.62) / 0.38);
         const weaponAngle = attackTime > 0 ? swing : 0.85;
 
-        ctx.save();
-        ctx.translate(5, 18);
-        ctx.rotate(weaponAngle);
-        rect(-2, -1, 5, 3, '#544033');
-        rect(2, -2, 3, 5, '#bac4c8');
-        rect(5, -2, 7, 4, '#e1d9cb');
-        rect(7, -1, 5, 2, '#f2b5a8');
-        rect(12, -1, 3, 2, '#f5e6bf');
-        rect(14, 0, 2, 1, '#e58a85');
-        ctx.restore();
+        if (player.hasWeapon) {
+          ctx.save();
+          ctx.translate(5, 18);
+          ctx.rotate(weaponAngle);
+          rect(-2, -1, 5, 3, '#544033');
+          rect(2, -2, 3, 5, '#c6b7aa');
+          rect(5, -2, 7, 4, '#f1eadc');
+          rect(7, -1, 5, 2, '#fffdf5');
+          rect(12, -1, 3, 2, '#f1eadc');
+          rect(14, 0, 2, 1, '#d7c7b8');
+          ctx.restore();
+        } else if (introActive && introPhase === 'pickup' && introTime > 0.24) {
+          ctx.save();
+          ctx.translate(5, 18);
+          ctx.rotate(-1.15);
+          rect(4, -2, 3, 14, '#f1eadc');
+          rect(3, -3, 5, 3, '#fffdf5');
+          rect(3, 10, 5, 3, '#c6b7aa');
+          ctx.restore();
+        }
 
         if (attackTime > 0 && attackProgress < 0.78) {
           ctx.beginPath();
@@ -849,13 +991,19 @@
 
       function draw(time) {
         ctx.clearRect(0, 0, W, H);
-        drawBackground(time);
-        drawGround();
-        drawPlatforms();
-        crystals.forEach((x, i) => drawCrystal(x, time * 0.004 + i, collected.has(i)));
-        enemies.forEach((enemy) => drawEnemy(enemy, time));
-        drawPlayer(time);
-        if (ended) {
+        if (introActive) {
+          drawIntroScene(time);
+        } else {
+          drawBackground(time);
+          drawGround();
+          drawPlatforms();
+          crystals.forEach((x, i) => drawCrystal(x, time * 0.004 + i, collected.has(i)));
+          enemies.forEach((enemy) => drawEnemy(enemy, time));
+          drawPlayer(time);
+        }
+        if (transitionTime > 0) {
+          rect(0, 0, W, H, `rgba(12, 8, 15, ${Math.min(1, transitionTime / 0.6)})`);
+        } else if (ended) {
           rect(0, 0, W, H, '#081012a8');
           ctx.textAlign = 'center';
           ctx.fillStyle = '#e6efdf';
