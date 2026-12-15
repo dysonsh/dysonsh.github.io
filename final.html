@@ -120,16 +120,16 @@
       const touch = new Set();
       const crystals = [310, 780, 1380, 2040, 2740];
       const floorBones = [
-        { x: 125, h: 17, w: 6 }, { x: 355, h: 10, w: 4 }, { x: 690, h: 21, w: 7 },
-        { x: 1040, h: 13, w: 5 }, { x: 1280, h: 18, w: 6 }, { x: 1660, h: 11, w: 4 },
-        { x: 1850, h: 23, w: 7 }, { x: 2280, h: 14, w: 5 }, { x: 2630, h: 19, w: 6 },
-        { x: 2910, h: 11, w: 4 }, { x: 3420, h: 22, w: 7 }, { x: 3890, h: 15, w: 5 }
+        { x: 125, h: 39, w: 13 }, { x: 355, h: 24, w: 9 }, { x: 690, h: 46, w: 16 },
+        { x: 1040, h: 30, w: 11 }, { x: 1280, h: 42, w: 14 }, { x: 1660, h: 25, w: 9 },
+        { x: 1850, h: 49, w: 17 }, { x: 2280, h: 31, w: 11 }, { x: 2630, h: 44, w: 15 },
+        { x: 2910, h: 26, w: 9 }, { x: 3420, h: 47, w: 16 }, { x: 3890, h: 34, w: 12 }
       ];
       const ceilingBones = [
-        { x: 190, h: 14, w: 5 }, { x: 560, h: 21, w: 7 }, { x: 960, h: 12, w: 4 },
-        { x: 1210, h: 18, w: 6 }, { x: 1510, h: 11, w: 4 }, { x: 1810, h: 22, w: 7 },
-        { x: 2240, h: 15, w: 5 }, { x: 2510, h: 20, w: 6 }, { x: 2860, h: 12, w: 4 },
-        { x: 3330, h: 21, w: 7 }, { x: 3630, h: 14, w: 5 }, { x: 3970, h: 18, w: 6 }
+        { x: 190, h: 28, w: 10 }, { x: 560, h: 43, w: 15 }, { x: 960, h: 25, w: 9 },
+        { x: 1210, h: 39, w: 14 }, { x: 1510, h: 23, w: 8 }, { x: 1810, h: 46, w: 16 },
+        { x: 2240, h: 31, w: 11 }, { x: 2510, h: 42, w: 15 }, { x: 2860, h: 24, w: 9 },
+        { x: 3330, h: 44, w: 16 }, { x: 3630, h: 29, w: 10 }, { x: 3970, h: 38, w: 13 }
       ];
       const floorEyes = [270, 840, 1430, 2130, 2780, 3540];
       const ceilingEyes = [430, 1080, 1960, 2450, 3190, 3820];
@@ -327,20 +327,20 @@
 
       function drawBackground(time) {
         const gradient = ctx.createLinearGradient(0, 0, 0, FLOOR);
-        gradient.addColorStop(0, '#33232d');
-        gradient.addColorStop(1, '#52323a');
+        gradient.addColorStop(0, '#593044');
+        gradient.addColorStop(1, '#87414d');
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, W, H);
 
         for (let i = 0; i < 13; i++) {
           const x = ((i * 91 - camera * 0.22) % (W + 100) + W + 100) % (W + 100) - 30;
           const height = 28 + (i * 37 % 45);
-          rect(x, 0, 18 + i % 4 * 5, height, i % 2 ? '#573741' : '#49303a');
-          rect(x + 5, height - 4, 7, 9, '#38232d');
+          rect(x, 0, 18 + i % 4 * 5, height, i % 2 ? '#773b4d' : '#653448');
+          rect(x + 5, height - 4, 7, 9, '#49283a');
         }
         const glow = ctx.createRadialGradient(330, 110, 2, 330, 110, 110);
-        glow.addColorStop(0, '#ed7c7d30');
-        glow.addColorStop(1, '#ed7c7d00');
+        glow.addColorStop(0, '#ff737944');
+        glow.addColorStop(1, '#ff737900');
         ctx.fillStyle = glow;
         ctx.fillRect(210, 0, 240, 220);
 
@@ -423,21 +423,21 @@
           ctx.lineTo(x, depth);
         }
         ctx.closePath();
-        ctx.fillStyle = '#573741';
+        ctx.fillStyle = '#84414e';
         ctx.fill();
 
         for (let tile = firstTile; tile <= firstTile + Math.ceil(W / tileWidth); tile++) {
           const x = (tile - firstTile) * tileWidth + startX;
           const depth = 38 + ((tile * 17 % 19) + 19) % 19;
-          if (tile % 3 === 0) rect(x + 4, depth + 5, 5, 7, '#70434a');
-          if (tile % 4 === 1) rect(x + 16, depth + 4, 3, 5, '#422a34');
+          if (tile % 3 === 0) rect(x + 4, depth + 5, 5, 7, '#a84e5a');
+          if (tile % 4 === 1) rect(x + 16, depth + 4, 3, 5, '#653448');
         }
         for (const bone of ceilingBones) {
           const x = bone.x - camera;
           if (x < -bone.w || x > W + bone.w) continue;
           const tile = Math.floor(bone.x / tileWidth);
           const depth = 38 + ((tile * 17 % 19) + 19) % 19;
-          drawBoneSpike(x, depth + 8, bone.h, bone.w * 0.55, 1);
+          drawBoneSpike(x, depth + 8, bone.h, bone.w * 0.72, 1);
         }
         for (const x of ceilingEyes) {
           const screenX = x - camera;
@@ -450,23 +450,48 @@
       }
 
       function drawGround() {
-        rect(0, FLOOR, W, H - FLOOR, '#52323a');
-        rect(0, FLOOR, W, 4, '#d08a85');
-        const offset = -(camera % 24);
-        for (let x = offset; x < W; x += 24) {
-          rect(x, FLOOR + 5, 23, 12, '#70434a');
-          rect(x + 2, FLOOR + 6, 8, 2, '#89515a');
-          rect(x + 12, FLOOR + 21, 13, 8, '#38232d');
-          rect(x + 5, FLOOR + 31, 2, 2, '#b7666b');
+        const segmentWidth = 12;
+        const firstSegment = Math.floor(camera / segmentWidth);
+        const screenOffset = -(camera % segmentWidth);
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let segment = 0; segment <= Math.ceil(W / segmentWidth); segment++) {
+          const worldSegment = firstSegment + segment;
+          const x = screenOffset + segment * segmentWidth;
+          const ridge = Math.sin(worldSegment * 1.7) * 2
+            + Math.sin(worldSegment * 0.63) * 2
+            + (Math.sin(worldSegment * 2.91) > 0.72 ? 2 : 0);
+          ctx.lineTo(x, FLOOR + ridge);
         }
-        for (let i = 0; i < 24; i++) {
-          const x = ((i * 53 - camera) % (W + 30) + W + 30) % (W + 30) - 10;
-          rect(x, FLOOR - 3, 6 + i % 3 * 3, 3, i % 2 ? '#b7666b' : '#e0aaa0');
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fillStyle = '#a93e55';
+        ctx.fill();
+
+        ctx.beginPath();
+        for (let segment = 0; segment <= Math.ceil(W / segmentWidth); segment++) {
+          const worldSegment = firstSegment + segment;
+          const x = screenOffset + segment * segmentWidth;
+          const ridge = Math.sin(worldSegment * 1.7) * 2
+            + Math.sin(worldSegment * 0.63) * 2
+            + (Math.sin(worldSegment * 2.91) > 0.72 ? 2 : 0);
+          if (segment === 0) ctx.moveTo(x, FLOOR + ridge);
+          else ctx.lineTo(x, FLOOR + ridge);
+        }
+        ctx.strokeStyle = '#f07479';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        for (let i = 0; i < 17; i++) {
+          const x = ((i * 67 - camera * 0.82) % (W + 40) + W + 40) % (W + 40) - 20;
+          const y = FLOOR + 10 + (i * 17 % 31);
+          rect(x, y, 13 + i % 3 * 5, 3, i % 2 ? '#c34a60' : '#813448');
+          rect(x + 5, y + 7, 4 + i % 3, 2, '#dc5968');
         }
         for (const bone of floorBones) {
           const x = bone.x - camera;
           if (x < -bone.w || x > W + bone.w) continue;
-          drawBoneSpike(x, FLOOR + 1, bone.h, bone.w * 0.55, -1);
+          drawBoneSpike(x, FLOOR + 3, bone.h, bone.w * 0.72, -1);
         }
         for (const x of floorEyes) {
           const screenX = x - camera;
@@ -480,9 +505,32 @@
         for (const platform of platforms) {
           const x = Math.round(platform.x - camera);
           if (x + platform.w < 0 || x > W) continue;
-          rect(x, platform.y, platform.w, 6, '#70434a');
-          rect(x, platform.y, platform.w, 2, '#e0aaa0');
-          rect(x + 5, platform.y + 3, platform.w - 10, 2, '#89515a');
+          ctx.beginPath();
+          ctx.moveTo(x, platform.y + 5);
+          ctx.lineTo(x + 5, platform.y + 2);
+          ctx.lineTo(x + 14, platform.y + 1);
+          ctx.lineTo(x + 22, platform.y + 3);
+          ctx.lineTo(x + 31, platform.y);
+          ctx.lineTo(x + 44, platform.y + 2);
+          ctx.lineTo(x + 53, platform.y + 1);
+          ctx.lineTo(x + platform.w, platform.y + 4);
+          ctx.lineTo(x + platform.w - 4, platform.y + 10);
+          ctx.lineTo(x + 8, platform.y + 11);
+          ctx.closePath();
+          ctx.fillStyle = '#a93e55';
+          ctx.fill();
+          ctx.strokeStyle = '#f07479';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 5, platform.y + 2);
+          ctx.lineTo(x + 14, platform.y + 1);
+          ctx.lineTo(x + 22, platform.y + 3);
+          ctx.lineTo(x + 31, platform.y);
+          ctx.lineTo(x + 44, platform.y + 2);
+          ctx.lineTo(x + 53, platform.y + 1);
+          ctx.stroke();
+          rect(x + 10, platform.y + 6, platform.w - 20, 2, '#c94a60');
+          rect(x + 18, platform.y + 9, 7, 2, '#7b3046');
         }
       }
 
