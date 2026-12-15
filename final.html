@@ -331,13 +331,13 @@
 
       function drawBackground(time) {
         const gradient = ctx.createLinearGradient(0, 0, 0, FLOOR);
-        gradient.addColorStop(0, '#71374f');
-        gradient.addColorStop(0.55, '#a54658');
-        gradient.addColorStop(1, '#c45663');
+        gradient.addColorStop(0, '#3d2635');
+        gradient.addColorStop(0.55, '#542b3b');
+        gradient.addColorStop(1, '#703447');
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, W, H);
 
-        ctx.fillStyle = '#9b3d52';
+        ctx.fillStyle = '#713044';
         ctx.fillRect(0, 52, W, FLOOR - 52);
 
         const parallax = camera * 0.88;
@@ -361,7 +361,7 @@
           ctx.bezierCurveTo(x + width * 0.95, peak + 18, x + width * 1.02, peak + 36, x + width + 10, peak + 49);
           ctx.lineTo(x + width + 12, FLOOR);
           ctx.closePath();
-          ctx.fillStyle = i % 3 === 0 ? '#a83c53' : '#bd465b';
+          ctx.fillStyle = i % 3 === 0 ? '#7f3048' : '#91374d';
           ctx.fill();
 
           ctx.beginPath();
@@ -372,7 +372,7 @@
           ctx.moveTo(x + width * 0.39, peak + 64);
           ctx.lineTo(x + width * 0.44, peak + 55);
           ctx.lineTo(x + width * 0.48, peak + 66);
-          ctx.strokeStyle = '#d95a67';
+          ctx.strokeStyle = '#b3475a';
           ctx.lineWidth = 2;
           ctx.stroke();
 
@@ -383,17 +383,17 @@
           ctx.bezierCurveTo(x + width * 0.63, peak + 59, x + width * 0.59, peak + 52, x + width * 0.69, peak + 44);
           ctx.moveTo(x + width * 0.85, peak + 69);
           ctx.bezierCurveTo(x + width * 0.78, peak + 60, x + width * 0.9, peak + 51, x + width * 0.86, peak + 43);
-          ctx.strokeStyle = '#7f3048';
+          ctx.strokeStyle = '#64263c';
           ctx.lineWidth = 2;
           ctx.stroke();
 
-          rect(x + width * 0.29, peak + 61, 4, 3, '#e96b70');
-          rect(x + width * 0.32, peak + 66, 3, 2, '#773047');
-          rect(x + width * 0.74, peak + 76, 5, 3, '#e96b70');
-          rect(x + width * 0.76, peak + 81, 3, 2, '#773047');
-          rect(x + width * 0.37, peak + 78, 13, 2, '#743047');
-          rect(x + width * 0.42, peak + 84, 20, 3, '#dc5968');
-          rect(x + width * 0.12, peak + 91, 16, 3, '#813249');
+          rect(x + width * 0.29, peak + 61, 4, 3, '#b84b5d');
+          rect(x + width * 0.32, peak + 66, 3, 2, '#64263c');
+          rect(x + width * 0.74, peak + 76, 5, 3, '#b84b5d');
+          rect(x + width * 0.76, peak + 81, 3, 2, '#64263c');
+          rect(x + width * 0.37, peak + 78, 13, 2, '#68283f');
+          rect(x + width * 0.42, peak + 84, 20, 3, '#b7465a');
+          rect(x + width * 0.12, peak + 91, 16, 3, '#713044');
         }
 
         for (const eye of backgroundEyes) {
@@ -465,36 +465,54 @@
       }
 
       function drawCeiling() {
-        const tileWidth = 24;
-        const startX = -(camera % tileWidth) - tileWidth;
-        const firstTile = Math.floor(camera / tileWidth) - 1;
+        const segmentWidth = 12;
+        const firstSegment = Math.floor(camera / segmentWidth);
+        const screenOffset = -(camera % segmentWidth);
+        const segmentCount = Math.ceil(W / segmentWidth) + 1;
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(W, 0);
-        ctx.lineTo(W, 44 + ((firstTile + Math.ceil(W / tileWidth)) * 17 % 19));
-        for (let tile = firstTile + Math.ceil(W / tileWidth); tile >= firstTile; tile--) {
-          const x = (tile - firstTile) * tileWidth + startX;
-          const depth = 38 + ((tile * 17 % 19) + 19) % 19;
-          ctx.lineTo(x + tileWidth, depth);
-          ctx.lineTo(x + tileWidth / 2, depth + 5);
-          ctx.lineTo(x, depth);
+        for (let segment = segmentCount; segment >= 0; segment--) {
+          const worldSegment = firstSegment + segment;
+          const x = screenOffset + segment * segmentWidth;
+          const ridge = Math.sin(worldSegment * 1.7) * 2
+            + Math.sin(worldSegment * 0.63) * 2
+            + (Math.sin(worldSegment * 2.91) > 0.72 ? 2 : 0);
+          ctx.lineTo(x, 49 + ridge);
         }
         ctx.closePath();
-        ctx.fillStyle = '#84414e';
+        ctx.fillStyle = '#a93e55';
         ctx.fill();
 
-        for (let tile = firstTile; tile <= firstTile + Math.ceil(W / tileWidth); tile++) {
-          const x = (tile - firstTile) * tileWidth + startX;
-          const depth = 38 + ((tile * 17 % 19) + 19) % 19;
-          if (tile % 3 === 0) rect(x + 4, depth + 5, 5, 7, '#a84e5a');
-          if (tile % 4 === 1) rect(x + 16, depth + 4, 3, 5, '#653448');
+        ctx.beginPath();
+        for (let segment = 0; segment <= segmentCount; segment++) {
+          const worldSegment = firstSegment + segment;
+          const x = screenOffset + segment * segmentWidth;
+          const ridge = Math.sin(worldSegment * 1.7) * 2
+            + Math.sin(worldSegment * 0.63) * 2
+            + (Math.sin(worldSegment * 2.91) > 0.72 ? 2 : 0);
+          if (segment === 0) ctx.moveTo(x, 49 + ridge);
+          else ctx.lineTo(x, 49 + ridge);
+        }
+        ctx.strokeStyle = '#f07479';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        for (let segment = 0; segment < segmentCount; segment++) {
+          const worldSegment = firstSegment + segment;
+          const x = screenOffset + segment * segmentWidth;
+          const depth = 49 + Math.sin(worldSegment * 1.7) * 2 + Math.sin(worldSegment * 0.63) * 2;
+          if (worldSegment % 3 === 0) rect(x + 3, 8 + Math.abs(worldSegment * 7 % 23), 3, Math.max(4, depth - 25), '#92384e');
+          if (worldSegment % 4 === 1) rect(x + 7, depth - 12, 4, 7, '#d95a67');
         }
         for (const bone of ceilingBones) {
           const x = bone.x - camera;
           if (x < -bone.w || x > W + bone.w) continue;
-          const tile = Math.floor(bone.x / tileWidth);
-          const depth = 38 + ((tile * 17 % 19) + 19) % 19;
-          drawBoneSpike(x, depth + 8, bone.h, bone.w * 0.72, 1);
+          const worldSegment = Math.floor(bone.x / segmentWidth);
+          const ridge = Math.sin(worldSegment * 1.7) * 2
+            + Math.sin(worldSegment * 0.63) * 2
+            + (Math.sin(worldSegment * 2.91) > 0.72 ? 2 : 0);
+          drawBoneSpike(x, 50 + ridge, bone.h, bone.w * 0.72, 1);
         }
       }
 
