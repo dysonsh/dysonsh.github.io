@@ -161,7 +161,10 @@
           ...enemy,
           home: enemy.x,
           dir: index % 2 ? -1 : 1,
+          face: index % 2 ? -1 : 1,
           variant: index % 3,
+          attackTime: 0,
+          attackCooldown: index * 0.22,
           alive: true
         }));
         collected = new Set();
@@ -243,9 +246,23 @@
 
         for (const enemy of enemies) {
           if (!enemy.alive) continue;
-          enemy.x += enemy.dir * 0.42;
-          if (enemy.x < enemy.min || enemy.x > enemy.max) enemy.dir *= -1;
+          enemy.attackTime = Math.max(0, enemy.attackTime - dt);
+          enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
           const enemyFloor = enemy.platform === undefined ? FLOOR : platforms[enemy.platform].y;
+          const dx = player.x + player.w / 2 - enemy.x;
+          const sameLevel = Math.abs(player.y + player.h - enemyFloor) < 34;
+          const canReachPlayer = Math.abs(dx) < 58 && sameLevel;
+          if (canReachPlayer) {
+            enemy.face = Math.sign(dx) || enemy.face;
+            if (enemy.attackCooldown <= 0) {
+              enemy.attackTime = 0.52;
+              enemy.attackCooldown = 1.35;
+            }
+          } else {
+            enemy.face = enemy.dir;
+          }
+          if (enemy.attackTime <= 0) enemy.x += enemy.dir * 0.42;
+          if (enemy.x < enemy.min || enemy.x > enemy.max) enemy.dir *= -1;
           const overlapsEnemy = player.x < enemy.x + 13 && player.x + player.w > enemy.x - 13
             && player.y < enemyFloor && player.y + player.h > enemyFloor - 30;
           const near = overlapsEnemy;
@@ -381,8 +398,13 @@
         const x = Math.round(enemy.x - camera);
         if (x < -30 || x > W + 30) return;
         const floor = enemy.platform === undefined ? FLOOR : platforms[enemy.platform].y;
-        const sway = Math.sin(time * (enemy.variant === 1 ? 0.006 : 0.004) + enemy.home);
-        const bob = Math.round(Math.sin(time * 0.008 + enemy.home) * 1.2);
+        const phase = time * (enemy.variant === 1 ? 0.012 : 0.009) + enemy.home;
+        const walking = enemy.attackTime <= 0;
+        const gait = walking ? Math.sin(phase) : 0;
+        const bob = Math.round((walking ? Math.abs(Math.sin(phase)) : 0) * (enemy.variant === 1 ? 0.7 : 1.2));
+        const attackProgress = enemy.attackTime > 0 ? 1 - enemy.attackTime / 0.52 : 0;
+        const strike = enemy.attackTime > 0 ? Math.sin(Math.min(1, attackProgress * 1.2) * Math.PI) : 0;
+        const sway = Math.sin(phase) * 2;
         const shadow = '#682637';
         const body = '#bd4555';
         const light = '#ed7c7d';
@@ -390,8 +412,8 @@
         const bone = '#f1d8ce';
 
         ctx.save();
-        ctx.translate(x, floor + bob);
-        ctx.scale(enemy.dir, 1);
+        ctx.translate(x, floor + bob + strike * 2);
+        ctx.scale(enemy.face, 1);
         const p = (px, py, w, h, color) => rect(px, py, w, h, color);
 
         if (enemy.variant === 0) {
@@ -400,14 +422,16 @@
           p(-5, -28, 8, 4, light);
           p(-3, -23, 3, 3, '#531e31');
           p(3, -23, 3, 3, '#531e31');
-          p(-2, -22, 2, 2, glow);
-          p(4, -22, 2, 2, glow);
+          p(-3, -22, 3, 2, '#291b2a');
+          p(3, -22, 3, 2, '#291b2a');
+          p(-6, -19, 3, 2, '#9d354a');
+          p(2, -19, 3, 2, '#9d354a');
           p(-6, -17, 12, 12, body);
           p(-8, -14, 16, 9, light);
           p(-5, -13, 5, 9, body);
           p(1, -12, 4, 8, shadow);
-          p(-6, -7, 4, 7, body);
-          p(3, -6, 4, 6, body);
+          p(-6, -7 + Math.round(gait), 4, 7, body);
+          p(3, -6 - Math.round(gait), 4, 6, body);
           p(-11, -5, 7, 3, glow);
           p(2, -3, 8, 3, glow);
           p(-7, -31, 3, 5, bone);
@@ -415,31 +439,35 @@
           p(-6, -37, 3, 5, bone);
           p(4, -31, 3, 5, bone);
           p(6, -34, 3, 5, bone);
-          p(6 + Math.round(sway), -17, 3, 7, light);
-          p(8 + Math.round(sway), -12, 3, 7, body);
-          p(10 + Math.round(sway), -7, 3, 6, glow);
+          p(6 + Math.round(sway + strike * 5), -17, 3, 7, light);
+          p(8 + Math.round(sway + strike * 9), -12 + Math.round(strike * 3), 3, 7, body);
+          p(10 + Math.round(sway + strike * 13), -7 + Math.round(strike * 5), 3, 6, glow);
+          p(12 + Math.round(sway + strike * 15), -3 + Math.round(strike * 7), 3, 3, bone);
           p(-11, -19, 3, 4, bone);
           p(-14, -17, 3, 4, bone);
+          p(-4, -13, 2, 5, '#8e3546');
+          p(2, -8, 2, 6, '#8e3546');
         } else if (enemy.variant === 1) {
           p(-14, -13, 27, 8, shadow);
           p(-12, -16, 22, 9, body);
           p(-9, -19, 13, 9, light);
           p(-8, -22, 10, 7, body);
           p(-6, -24, 7, 5, light);
-          p(-5, -21, 2, 3, '#531e31');
-          p(0, -21, 2, 3, '#531e31');
-          p(-5, -20, 1, 2, glow);
-          p(0, -20, 1, 2, glow);
-          p(-14, -12, 12, 3, body);
-          p(-18, -10, 13, 3, light);
-          p(-22, -8, 12, 3, body);
-          p(4, -12, 11, 3, body);
-          p(12, -10, 12, 3, light);
-          p(20, -8, 8, 3, body);
-          p(-9, -7, 5, 5, body);
-          p(-13, -3, 8, 3, glow);
-          p(7, -7, 5, 5, body);
-          p(5, -3, 9, 3, glow);
+          p(-6, -21, 3, 3, '#291b2a');
+          p(-1, -21, 3, 3, '#291b2a');
+          p(-7, -22, 3, 2, '#8e3546');
+          p(-1, -22, 3, 2, '#8e3546');
+          p(-14, -12 + Math.round(sway), 12, 3, body);
+          p(-18, -10 + Math.round(sway), 13, 3, light);
+          p(-22, -8 + Math.round(sway), 12, 3, body);
+          p(4, -12 + Math.round(sway + strike * 4), 11 + Math.round(strike * 3), 3, body);
+          p(12 + Math.round(strike * 4), -10 + Math.round(sway + strike * 5), 12 + Math.round(strike * 4), 3, light);
+          p(20 + Math.round(strike * 8), -8 + Math.round(sway + strike * 7), 8, 3, body);
+          p(26 + Math.round(strike * 10), -7 + Math.round(strike * 8), 4, 3, bone);
+          p(-9, -7 + Math.round(gait), 5, 5, body);
+          p(-13, -3 + Math.round(gait), 8, 3, glow);
+          p(7, -7 - Math.round(gait), 5, 5, body);
+          p(5, -3 - Math.round(gait), 9, 3, glow);
           p(-8, -28, 3, 5, bone);
           p(-10, -31, 3, 5, bone);
           p(-11, -34, 3, 5, bone);
@@ -447,20 +475,22 @@
           p(4, -29, 3, 5, bone);
           p(-14, -20, 4, 3, bone);
           p(-17, -22, 4, 3, bone);
+          p(-7, -16, 2, 5, '#8e3546');
+          p(1, -14, 2, 5, '#8e3546');
         } else {
           p(-8, -25, 16, 13, shadow);
           p(-7, -28, 12, 12, body);
           p(-5, -29, 8, 5, light);
-          p(-4, -24, 3, 3, '#531e31');
-          p(2, -24, 3, 3, '#531e31');
-          p(-3, -23, 2, 2, glow);
-          p(3, -23, 2, 2, glow);
+          p(-5, -24, 4, 4, '#291b2a');
+          p(2, -24, 4, 4, '#291b2a');
+          p(-5, -21, 3, 2, '#8e3546');
+          p(2, -21, 3, 2, '#8e3546');
           p(-8, -17, 16, 12, body);
           p(-5, -16, 9, 10, light);
           p(-10, -13, 5, 10, shadow);
           p(5, -13, 5, 9, body);
-          p(-6, -7, 5, 7, body);
-          p(3, -7, 5, 7, shadow);
+          p(-6, -7 + Math.round(gait), 5, 7, body);
+          p(3, -7 - Math.round(gait), 5, 7, shadow);
           p(-9, -2, 9, 3, glow);
           p(1, -2, 9, 3, glow);
           p(-7, -31, 3, 5, bone);
@@ -470,13 +500,15 @@
           p(-13, -16, 5, 4, bone);
           p(-16, -18, 5, 4, bone);
           p(-18, -20, 4, 4, bone);
-          p(6, -16, 5, 3, body);
-          p(10, -17, 5, 3, light);
-          p(14, -18, 5, 3, body);
-          p(18, -19, 5, 3, light);
-          p(20, -20, 4, 3, glow);
+          p(6, -16 + Math.round(sway), 5, 3, body);
+          p(10, -17 + Math.round(sway), 5, 3, light);
+          p(14 + Math.round(strike * 3), -18 + Math.round(sway + strike * 4), 5, 3, body);
+          p(18 + Math.round(strike * 6), -19 + Math.round(sway + strike * 6), 5, 3, light);
+          p(20 + Math.round(strike * 9), -20 + Math.round(strike * 8), 4, 3, glow);
           p(15, -15, 5, 3, shadow);
           p(18, -14, 5, 3, body);
+          p(-4, -17, 2, 7, '#8e3546');
+          p(2, -11, 2, 5, '#8e3546');
         }
 
         ctx.restore();
