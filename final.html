@@ -134,7 +134,16 @@
       const W = canvas.width;
       const H = canvas.height;
       const FLOOR = 220;
-      const WORLD = 4100;
+
+      // ---- Level structure settings (easy to tweak) ----
+      const TUNNEL_WORLD = 4100;          // length of a normal tunnel
+      const BOSS_WORLD = 1000;            // length of the boss room + the pit space beyond it
+      const TUNNELS_PER_DEPTH = 3;        // tunnels before each boss room
+      const BOSS_BASE_HEALTH = 10;        // hits needed to kill the first boss
+      const BOSS_HEALTH_PER_DEPTH = 4;    // extra hits added to the boss each time you go deeper
+      const GATE_X = 462;                 // the barrier that locks the boss arena
+      const pit = { x: 790, w: 72 };      // the hole in the floor beyond the boss arena
+
       const keys = new Set();
       const touch = new Set();
       const titleScreen = document.getElementById('title-screen');
@@ -172,7 +181,7 @@
         { x: 3570, y: 150, s: 1.3 }, { x: 3700, y: 179, s: 0.8 }, { x: 3830, y: 112, s: 1.25 },
         { x: 3960, y: 159, s: 0.95 }, { x: 4080, y: 103, s: 1.15 }
       ];
-      const platforms = [
+      const tunnelPlatforms = [
         { x: 250, y: 174, w: 68 }, { x: 370, y: 142, w: 68 }, { x: 490, y: 172, w: 68 },
         { x: 760, y: 174, w: 68 }, { x: 880, y: 142, w: 68 }, { x: 1000, y: 172, w: 68 },
         { x: 1350, y: 174, w: 68 }, { x: 1470, y: 142, w: 68 }, { x: 1590, y: 172, w: 68 },
@@ -194,6 +203,7 @@
       ];
       let player;
       let enemies;
+      let platforms = tunnelPlatforms;
       let camera = 0;
       let ended = false;
       let gameStarted = false;
@@ -203,10 +213,23 @@
       let introActive = true;
       let introPhase = 'pause';
       let introTime = 0;
+      let dropIn = false;
       let transitionTime = 0;
-      let advanceTunnelOnTransition = false;
+      let fadeOutTime = 0;
+      let pendingAction = null;
       let areaIntroTime = 0;
-      let tunnelNumber = 1;
+      let areaIntroTotal = 4.5;
+      let areaIntroTitleAt = 2.6;
+      let areaTitle = 'The Maw';
+      let depth = 1;
+      let section = 1;
+      let area = 'tunnel';
+      let worldWidth = TUNNEL_WORLD;
+      let bossCleared = false;
+      let gateLift = 0;
+      let pitActive = false;
+      let pitPhase = 'walk';
+      let pitTime = 0;
       const introBone = { x: 330, h: 18, w: 6, taken: false };
 
       const ui = {
@@ -231,21 +254,76 @@
         }));
       }
 
+      function createBoss() {
+        const maxHealth = BOSS_BASE_HEALTH + (depth - 1) * BOSS_HEALTH_PER_DEPTH;
+        return [{
+          x: 340, min: 40, max: GATE_X - 36, home: 340,
+          dir: -1, face: -1, variant: 2, size: 2.4, boss: true,
+          attackTime: 0, attackDuration: 0.8, attackCooldown: 1.5,
+          health: maxHealth, maxHealth, hitTime: 0, damage: 30, alive: true
+        }];
+      }
+
+      function areaLabel() {
+        return area === 'boss'
+          ? `The Maw · Depth ${depth} · Warden`
+          : `The Maw · Depth ${depth} · Tunnel ${section}/${TUNNELS_PER_DEPTH}`;
+      }
+
+      function showAreaTitle(title, total, titleAt) {
+        areaTitle = title;
+        areaIntroTotal = total;
+        areaIntroTitleAt = titleAt;
+        areaIntroTime = total;
+      }
+
+      // Sets up the current depth/section: a tunnel, or the boss room after the last tunnel.
+      function loadArea() {
+        const isBoss = section > TUNNELS_PER_DEPTH;
+        area = isBoss ? 'boss' : 'tunnel';
+        worldWidth = isBoss ? BOSS_WORLD : TUNNEL_WORLD;
+        platforms = isBoss ? [] : tunnelPlatforms;
+        enemies = isBoss ? createBoss() : createEnemies();
+        bossCleared = false;
+        gateLift = 0;
+        camera = 0;
+        attackTime = 0;
+        player = { ...player, x: 36, y: FLOOR - 28, vx: 0, vy: 0, hurt: 0, onGround: true, face: 1 };
+        ui.areaNote.textContent = areaLabel();
+      }
+
+      // Fades to black, runs the action while the screen is dark, then fades back in.
+      function changeArea(action) {
+        fadeOutTime = 0.5;
+        pendingAction = action;
+      }
+
       function reset() {
         gameStarted = false;
         titleScreen.hidden = false;
         player = { x: 228, y: -42, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: 100, hurt: 0, onGround: false, hasWeapon: false };
+        depth = 1;
+        section = 1;
+        area = 'tunnel';
+        worldWidth = TUNNEL_WORLD;
+        platforms = tunnelPlatforms;
         enemies = createEnemies();
+        bossCleared = false;
+        gateLift = 0;
+        pitActive = false;
+        pitPhase = 'walk';
+        pitTime = 0;
+        dropIn = false;
+        fadeOutTime = 0;
+        pendingAction = null;
         camera = 0;
         ended = false;
         introActive = true;
         introPhase = 'pause';
         introTime = 0;
         transitionTime = 0;
-        advanceTunnelOnTransition = false;
         areaIntroTime = 0;
-        tunnelNumber = 1;
-        ui.areaNote.textContent = `The Maw · ${String(tunnelNumber).padStart(2, '0')}`;
+        ui.areaNote.textContent = areaLabel();
         introBone.taken = false;
         attackTime = 0;
         messageTime = 0;
@@ -260,36 +338,124 @@
       }
 
       function jump() {
-        if (!introActive && transitionTime <= 0 && areaIntroTime <= 0 && player.onGround && !ended) {
+        if (!introActive && !pitActive && fadeOutTime <= 0 && transitionTime <= 0 && areaIntroTime <= 0 && player.onGround && !ended) {
           player.vy = -7.4;
           player.onGround = false;
         }
       }
 
       function attack() {
-        if (introActive || transitionTime > 0 || areaIntroTime > 0 || !player.hasWeapon || ended || attackTime > 0) return;
+        if (introActive || pitActive || fadeOutTime > 0 || transitionTime > 0 || areaIntroTime > 0 || !player.hasWeapon || ended || attackTime > 0) return;
         attackTime = 0.28;
         let hit = false;
         for (const enemy of enemies) {
           if (!enemy.alive) continue;
+          const size = enemy.size || 1;
           const dx = enemy.x - (player.x + player.w / 2);
           const enemyFloor = enemy.platform === undefined ? FLOOR : platforms[enemy.platform].y;
-          const verticalOverlap = player.y + player.h > enemyFloor - 30 && player.y < enemyFloor;
-        if (Math.abs(dx) < 46 && Math.sign(dx || player.face) === player.face && verticalOverlap) {
-  enemy.health -= 1;
-  if (enemy.health <= 0) {
-    enemy.alive = false;
-    hit = true;
-  } else {
-    enemy.hitTime = 0.2;
-    enemy.x = Math.max(enemy.min, Math.min(enemy.max, enemy.x + player.face * 8));
-  }
-}
+          const verticalOverlap = player.y + player.h > enemyFloor - 30 * size && player.y < enemyFloor;
+          const reach = 46 + (size - 1) * 20; // bigger enemies are reachable from a bit further away
+          if (Math.abs(dx) < reach && Math.sign(dx || player.face) === player.face && verticalOverlap) {
+            enemy.health -= 1;
+            if (enemy.health <= 0) {
+              enemy.alive = false;
+              if (!enemy.boss) hit = true;
+            } else {
+              enemy.hitTime = 0.2;
+              const knock = enemy.boss ? 3 : 8;
+              enemy.x = Math.max(enemy.min, Math.min(enemy.max, enemy.x + player.face * knock));
+            }
+          }
         }
         if (hit) {
           ui.message.innerHTML = '<strong>Clear path.</strong> Keep exploring.';
           messageTime = 1.4;
         }
+      }
+
+      function updateCamera(dt) {
+        let target = Math.max(0, Math.min(worldWidth - W, player.x - W * 0.36));
+        if (area === 'boss' && !bossCleared) target = 0; // the arena stays on one screen during the fight
+        if (area === 'boss') camera += (target - camera) * Math.min(1, dt * 4);
+        else camera = target;
+      }
+
+      function startPitScene() {
+        pitActive = true;
+        pitPhase = 'walk';
+        pitTime = 0;
+        attackTime = 0;
+        player.hurt = 0;
+        ui.message.innerHTML = '<strong>A hole in the floor.</strong> Something calls from below.';
+      }
+
+      function updatePit(dt) {
+        const step = Math.min(2.4, dt * 60);
+        pitTime += dt;
+        if (pitPhase === 'walk') {
+          const stopX = pit.x - player.w - 4;
+          player.face = 1;
+          player.vx = 1.2;
+          player.x = Math.min(stopX, player.x + player.vx * step);
+          if (player.x >= stopX) {
+            player.vx = 0;
+            pitPhase = 'look';
+            pitTime = 0;
+          }
+        } else if (pitPhase === 'look') {
+          player.vx = 0;
+          if (pitTime >= 2.4) {
+            pitPhase = 'jump';
+            pitTime = 0;
+            player.vy = -4.8;
+            player.vx = 1.3;
+            player.onGround = false;
+            ui.message.innerHTML = '<strong>No turning back.</strong> Down you go.';
+          }
+        } else if (pitPhase === 'jump') {
+          player.vy += 0.38 * step;
+          player.y += player.vy * step;
+          player.x += player.vx * step;
+          if (player.vy > 0 && player.y + player.h > FLOOR + 8) {
+            pitPhase = 'fall';
+            pitTime = 0;
+          }
+        } else if (pitPhase === 'fall') {
+          player.vy += 0.38 * step;
+          player.y += player.vy * step;
+          player.x += player.vx * step * 0.5;
+          if (pitTime >= 0.9) beginNextDepth();
+        }
+      }
+
+      function beginNextDepth() {
+        pitActive = false;
+        depth += 1;
+        section = 1;
+        startDropIn();
+      }
+
+      // After the pit: the character drops from a hole in the ceiling into the next depth's first tunnel.
+      function startDropIn() {
+        dropIn = true;
+        introActive = true;
+        introPhase = 'pause';
+        introTime = 0;
+        introBone.taken = true;
+        area = 'tunnel';
+        worldWidth = TUNNEL_WORLD;
+        platforms = tunnelPlatforms;
+        enemies = [];
+        bossCleared = false;
+        gateLift = 0;
+        camera = 0;
+        attackTime = 0;
+        ended = false;
+        player = { x: 228, y: -42, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: player.health, hurt: 0, onGround: false, hasWeapon: true };
+        transitionTime = 0.8;
+        ui.areaNote.textContent = `The Maw · Depth ${depth}`;
+        ui.message.innerHTML = '<strong>You fall.</strong> The dark swallows you.';
+        updateHud();
       }
 
       function update(dt) {
@@ -298,23 +464,28 @@
           updateIntro(dt);
           return;
         }
+        if (fadeOutTime > 0) {
+          fadeOutTime = Math.max(0, fadeOutTime - dt);
+          if (fadeOutTime === 0 && pendingAction) {
+            const action = pendingAction;
+            pendingAction = null;
+            action();
+            transitionTime = 0.6;
+          }
+          return;
+        }
         if (transitionTime > 0) {
           transitionTime = Math.max(0, transitionTime - dt);
-          if (transitionTime === 0 && advanceTunnelOnTransition) {
-            advanceTunnelOnTransition = false;
-            tunnelNumber += 1;
-            player = { ...player, x: 36, y: FLOOR - 28, vx: 0, vy: 0, hurt: 0, onGround: true };
-            enemies = createEnemies();
-            camera = 0;
-            attackTime = 0;
-            messageTime = 1.8;
-            ui.areaNote.textContent = `The Maw · ${String(tunnelNumber).padStart(2, '0')}`;
-            ui.message.innerHTML = '<strong>The Maw continues.</strong> The tunnel goes deeper.';
-          }
           return;
         }
         if (areaIntroTime > 0) {
           areaIntroTime = Math.max(0, areaIntroTime - dt);
+          return;
+        }
+        if (pitActive) {
+          updatePit(dt);
+          updateCamera(dt);
+          updateHud();
           return;
         }
         if (ended) return;
@@ -327,7 +498,9 @@
           player.vx *= 0.72;
           if (Math.abs(player.vx) < 0.08) player.vx = 0;
         }
-        player.x = Math.max(0, Math.min(WORLD - player.w, player.x + player.vx));
+        const gateLocked = area === 'boss' && !(bossCleared && gateLift > 0.8);
+        const maxX = gateLocked ? GATE_X - player.w - 2 : worldWidth - player.w;
+        player.x = Math.max(0, Math.min(maxX, player.x + player.vx));
         const previousBottom = player.y + player.h;
         player.onGround = false;
         player.vy += 0.38;
@@ -356,29 +529,48 @@
         let inCombat = false;
         for (const enemy of enemies) {
           if (!enemy.alive) continue;
+          const size = enemy.size || 1;
           enemy.attackTime = Math.max(0, enemy.attackTime - dt);
           enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
+          enemy.hitTime = Math.max(0, enemy.hitTime - dt);
           const enemyFloor = enemy.platform === undefined ? FLOOR : platforms[enemy.platform].y;
           const dx = player.x + player.w / 2 - enemy.x;
           const sameLevel = Math.abs(player.y + player.h - enemyFloor) < 34;
-          const canReachPlayer = Math.abs(dx) < 58 && sameLevel;
-          if (canReachPlayer) {
-            inCombat = true;
-            enemy.face = Math.sign(dx) || enemy.face;
-            if (enemy.attackCooldown <= 0) {
-              enemy.attackTime = 0.52;
-              enemy.attackCooldown = 1.35;
+          if (enemy.boss) {
+            // Boss: walks toward you, winds up, then lunges.
+            if (Math.abs(dx) < 170) inCombat = true;
+            if (enemy.attackTime > 0) {
+              const progress = 1 - enemy.attackTime / enemy.attackDuration;
+              if (progress > 0.45) enemy.x += enemy.face * 2.2;
+            } else {
+              enemy.face = Math.sign(dx) || enemy.face;
+              enemy.x += enemy.face * 0.38;
+              if (enemy.attackCooldown <= 0 && Math.abs(dx) < 140 && sameLevel) {
+                enemy.attackTime = enemy.attackDuration;
+                enemy.attackCooldown = 2.2;
+              }
             }
+            enemy.x = Math.max(enemy.min, Math.min(enemy.max, enemy.x));
           } else {
-            enemy.face = enemy.dir;
+            const canReachPlayer = Math.abs(dx) < 58 && sameLevel;
+            if (canReachPlayer) {
+              inCombat = true;
+              enemy.face = Math.sign(dx) || enemy.face;
+              if (enemy.attackCooldown <= 0) {
+                enemy.attackTime = 0.52;
+                enemy.attackCooldown = 1.35;
+              }
+            } else {
+              enemy.face = enemy.dir;
+            }
+            if (enemy.attackTime <= 0) enemy.x += enemy.dir * 0.3;
+            if (enemy.x < enemy.min || enemy.x > enemy.max) enemy.dir *= -1;
           }
-          if (enemy.attackTime <= 0) enemy.x += enemy.dir * 0.3;
-          if (enemy.x < enemy.min || enemy.x > enemy.max) enemy.dir *= -1;
-          const overlapsEnemy = player.x < enemy.x + 13 && player.x + player.w > enemy.x - 13
-            && player.y < enemyFloor && player.y + player.h > enemyFloor - 30;
+          const overlapsEnemy = player.x < enemy.x + 13 * size && player.x + player.w > enemy.x - 13 * size
+            && player.y < enemyFloor && player.y + player.h > enemyFloor - 30 * size;
           const near = overlapsEnemy;
           if (near && player.hurt <= 0) {
-            player.health = Math.max(0, player.health - 34);
+            player.health = Math.max(0, player.health - (enemy.damage || 34));
             player.hurt = 1.05;
             player.vx = player.x < enemy.x ? -2.8 : 2.8;
             player.vy = -3.2;
@@ -392,11 +584,37 @@
           }
         }
 
+        if (area === 'boss') {
+          if (!bossCleared && enemies.every((e) => !e.alive)) {
+            bossCleared = true;
+            ui.message.innerHTML = '<strong>The Warden falls.</strong> A passage opens ahead.';
+            messageTime = 3.5;
+          }
+          if (bossCleared) {
+            gateLift = Math.min(1, gateLift + dt / 1.2);
+            if (!pitActive && !ended && player.onGround && player.x >= pit.x - 130) {
+              startPitScene();
+              updateHud();
+              return;
+            }
+          }
+        }
+
         if (!inCombat) player.health = Math.min(100, player.health + 8 * dt);
-        camera = Math.max(0, Math.min(WORLD - W, player.x - W * 0.36));
-        if (!ended && player.x >= WORLD - 100) {
-          transitionTime = 0.6;
-          advanceTunnelOnTransition = true;
+        updateCamera(dt);
+        if (!ended && area === 'tunnel' && player.x >= worldWidth - 100) {
+          changeArea(() => {
+            section += 1;
+            loadArea();
+            if (area === 'boss') {
+              showAreaTitle('The Warden', 2.4, 0.3);
+              messageTime = 2.5;
+              ui.message.innerHTML = '<strong>Something enormous waits.</strong> Defeat it to move on.';
+            } else {
+              messageTime = 1.8;
+              ui.message.innerHTML = '<strong>The Maw continues.</strong> The tunnel goes deeper.';
+            }
+          });
           ui.message.innerHTML = '<strong>The Maw continues.</strong> The tunnel goes deeper.';
         }
         if (messageTime <= 0 && player.health > 0 && !ended) ui.message.innerHTML = '<strong>Keep moving.</strong> The tunnel goes deeper.';
@@ -406,9 +624,10 @@
       function updateIntro(dt) {
         const step = Math.min(2.4, dt * 60);
         introTime += dt;
+        transitionTime = Math.max(0, transitionTime - dt);
         player.vx = 0;
 
-        if (introPhase === 'pause' && introTime >= 2.4) {
+        if (introPhase === 'pause' && introTime >= (dropIn ? 0.7 : 2.4)) {
           introPhase = 'fall';
           introTime = 0;
         } else if (introPhase === 'fall') {
@@ -425,9 +644,16 @@
           introPhase = 'getup';
           introTime = 0;
         } else if (introPhase === 'getup' && introTime >= 0.85) {
-          introPhase = 'look';
-          introTime = 0;
-          player.face = -1;
+          if (dropIn) {
+            // Already have the weapon: get up and head straight into the tunnel.
+            introPhase = 'leave';
+            introTime = 0;
+            player.face = 1;
+          } else {
+            introPhase = 'look';
+            introTime = 0;
+            player.face = -1;
+          }
         } else if (introPhase === 'look') {
           if (introTime < 0.9) {
             player.face = -1;
@@ -462,16 +688,15 @@
           player.vx = 1.8;
           player.x += player.vx * step;
           if (player.x > W + 12) {
+            const wasDropIn = dropIn;
             introActive = false;
+            dropIn = false;
+            section = 1;
+            loadArea();
             transitionTime = 0.6;
-            areaIntroTime = 4.5;
-            player = { x: 36, y: FLOOR - 28, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: player.health, hurt: 0, onGround: true, hasWeapon: true };
-            enemies = createEnemies();
-            camera = 0;
+            if (wasDropIn) showAreaTitle(`Depth ${depth}`, 2.6, 0.4);
+            else showAreaTitle('The Maw', 4.5, 2.6);
             ended = false;
-            tunnelNumber = 1;
-            ui.areaNote.textContent = `The Maw · ${String(tunnelNumber).padStart(2, '0')}`;
-            attackTime = 0;
             messageTime = 0;
             ui.message.innerHTML = '<strong>Keep moving.</strong> The tunnel goes deeper.';
             updateHud();
@@ -693,7 +918,26 @@
         }
       }
 
-      function drawGround(excludeBoneX = null) {
+      function drawPit(p) {
+        const x = Math.round(p.x - camera);
+        if (x + p.w < -4 || x > W + 4) return;
+        const grad = ctx.createLinearGradient(0, FLOOR - 5, 0, H);
+        grad.addColorStop(0, '#2a1220');
+        grad.addColorStop(0.35, '#14080f');
+        grad.addColorStop(1, '#040205');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, FLOOR - 5, p.w, H - FLOOR + 5);
+        rect(x - 2, FLOOR - 4, 3, 7, '#f07479');
+        rect(x + p.w - 1, FLOOR - 4, 3, 7, '#f07479');
+        rect(x, FLOOR + 3, 5, 34, '#5a2335');
+        rect(x + p.w - 5, FLOOR + 7, 5, 30, '#5a2335');
+        rect(x + 3, FLOOR + 10, 3, 14, '#7b3046');
+        rect(x + p.w - 8, FLOOR + 14, 3, 12, '#7b3046');
+        rect(x + 24, FLOOR + 30, 3, 2, '#b84b5d');
+        rect(x + 46, FLOOR + 38, 4, 2, '#b84b5d');
+      }
+
+      function drawGround(excludeBoneX = null, pitHole = null) {
         const segmentWidth = 12;
         const firstSegment = Math.floor(camera / segmentWidth);
         const screenOffset = -(camera % segmentWidth);
@@ -732,12 +976,45 @@
           rect(x, y, 13 + i % 3 * 5, 3, i % 2 ? '#c34a60' : '#813448');
           rect(x + 5, y + 7, 4 + i % 3, 2, '#dc5968');
         }
+        if (pitHole) drawPit(pitHole);
         for (const bone of floorBones) {
           const x = bone.x - camera;
           if (x < -bone.w || x > W + bone.w) continue;
           if (excludeBoneX !== null && Math.abs(bone.x - excludeBoneX) < 48) continue;
+          if (pitHole && bone.x > pitHole.x - 14 && bone.x < pitHole.x + pitHole.w + 14) continue;
           drawBoneSpike(x, FLOOR + 3, bone.h, bone.w * 0.72, -1);
         }
+      }
+
+      // The barrier that locks the boss arena until the boss is defeated.
+      function drawGate() {
+        if (gateLift >= 1) return;
+        const x = Math.round(GATE_X - camera);
+        if (x > W || x + 24 < 0) return;
+        const top = Math.round(54 + gateLift * (FLOOR - 48));
+        const height = Math.max(0, FLOOR + 8 - top);
+        rect(x, top, 24, height, '#8f3248');
+        rect(x, top, 4, height, '#f07479');
+        rect(x + 8, top + 6, 5, Math.max(0, height - 12), '#6d2438');
+        rect(x + 17, top + 12, 3, Math.max(0, height - 20), '#b84b5d');
+        drawBoneSpike(x + 5, top + 2, 15, 5, -1);
+        drawBoneSpike(x + 12, top + 2, 22, 6, -1);
+        drawBoneSpike(x + 19, top + 2, 13, 5, -1);
+      }
+
+      function drawBossBar() {
+        const boss = enemies.find((e) => e.boss && e.alive);
+        if (!boss) return;
+        const barWidth = 220;
+        const bx = (W - barWidth) / 2;
+        const by = H - 16;
+        rect(bx - 2, by - 2, barWidth + 4, 10, '#150b12');
+        rect(bx, by, barWidth, 6, '#4a1a2a');
+        rect(bx, by, barWidth * boss.health / boss.maxHealth, 6, '#e35b69');
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#e6c6a1';
+        ctx.font = '8px ui-monospace, monospace';
+        ctx.fillText('THE WARDEN', W / 2, by - 5);
       }
 
       function drawIntroBone(time) {
@@ -800,26 +1077,27 @@
 
       function drawEnemy(enemy, time) {
         if (!enemy.alive) return;
+        const size = enemy.size || 1;
         const x = Math.round(enemy.x - camera);
-        if (x < -30 || x > W + 30) return;
+        if (x < -30 * size || x > W + 30 * size) return;
         const floor = enemy.platform === undefined ? FLOOR : platforms[enemy.platform].y;
         const phase = time * (enemy.variant === 1 ? 0.012 : 0.009) + enemy.home;
         const walking = enemy.attackTime <= 0;
         const gait = walking ? Math.sin(phase) : 0;
         const bob = Math.round((walking ? Math.abs(Math.sin(phase)) : 0) * (enemy.variant === 1 ? 0.7 : 1.2));
-        const attackProgress = enemy.attackTime > 0 ? 1 - enemy.attackTime / 0.52 : 0;
+        const attackProgress = enemy.attackTime > 0 ? 1 - enemy.attackTime / (enemy.attackDuration || 0.52) : 0;
         const strike = enemy.attackTime > 0 ? Math.sin(Math.min(1, attackProgress * 1.2) * Math.PI) : 0;
         const sway = Math.sin(phase) * 2;
-        const shadow = '#682637';
-        const body = '#bd4555';
-        const light = '#ed7c7d';
-        const glow = '#f13c46';
+        const shadow = enemy.boss ? '#4a1a38' : '#682637';
+        const body = enemy.boss ? '#8c3b6b' : '#bd4555';
+        const light = enemy.boss ? '#d17aa0' : '#ed7c7d';
+        const glow = enemy.boss ? '#ffd166' : '#f13c46';
         const bone = '#f1d8ce';
 
         ctx.save();
         if (enemy.hitTime > 0) ctx.globalAlpha = 0.45;
         ctx.translate(x, floor + bob + strike * 2);
-        ctx.scale(enemy.face, 1);
+        ctx.scale(enemy.face * size, size);
         const p = (px, py, w, h, color) => rect(px, py, w, h, color);
 
         if (enemy.variant === 0) {
@@ -931,15 +1209,23 @@
         const introWalking = introActive && ['look', 'approach', 'leave'].includes(introPhase)
           && Math.abs(player.vx) > 0.2;
         const moving = player.onGround && (Math.abs(player.vx) > 0.2 || introWalking);
-        const sprinting = moving && isDown('shift', 'sprint');
+        const sprinting = moving && !pitActive && isDown('shift', 'sprint');
         const jumping = !player.onGround;
         const gettingUp = introActive && introPhase === 'getup';
+        const examining = pitActive && pitPhase === 'look';
+        const lean = examining ? Math.min(1, pitTime / 0.9) * 0.2 : 0;
         const crouch = gettingUp ? 0.68 + Math.min(1, introTime / 0.85) * 0.32 : 1;
         const gaitRate = sprinting ? 0.034 : 0.018;
         const gait = moving ? Math.sin(time * gaitRate) : 0;
         const bob = moving ? Math.abs(Math.sin(time * gaitRate)) * (sprinting ? 1.5 : 1) : 0;
         ctx.save();
         ctx.translate(px + player.w / 2, py + player.h * (1 - crouch) + bob);
+        if (lean) {
+          // Lean over the edge of the hole, pivoting around the feet.
+          ctx.translate(0, player.h);
+          ctx.rotate(lean * player.face);
+          ctx.translate(0, -player.h);
+        }
         ctx.scale(1, crouch);
         if (sprinting) ctx.rotate(-0.07);
         ctx.scale(player.face, 1);
@@ -1077,24 +1363,31 @@
           drawIntroScene(time);
         } else {
           drawBackground(time);
-          drawGround();
+          drawGround(null, area === 'boss' ? pit : null);
           drawPlatforms();
+          if (area === 'boss') drawGate();
           enemies.forEach((enemy) => drawEnemy(enemy, time));
           drawPlayer(time);
+          if (area === 'boss') drawBossBar();
         }
-        if (transitionTime > 0) {
+        if (pitActive && pitPhase === 'fall') {
+          rect(0, 0, W, H, `rgba(12, 8, 15, ${Math.min(1, pitTime / 0.7)})`);
+        }
+        if (fadeOutTime > 0) {
+          rect(0, 0, W, H, `rgba(12, 8, 15, ${Math.min(1, 1 - fadeOutTime / 0.5)})`);
+        } else if (transitionTime > 0) {
           rect(0, 0, W, H, `rgba(12, 8, 15, ${Math.min(1, transitionTime / 0.6)})`);
         } else if (areaIntroTime > 0) {
-          const elapsed = 4.5 - areaIntroTime;
+          const elapsed = areaIntroTotal - areaIntroTime;
           const dimFade = Math.min(1, elapsed / 0.35, areaIntroTime / 0.35);
           rect(0, 0, W, H, `rgba(4, 6, 12, ${0.38 * dimFade})`);
-          if (elapsed >= 2.6) {
-            const titleFade = Math.min(1, (elapsed - 2.6) / 0.35, areaIntroTime / 0.35);
+          if (elapsed >= areaIntroTitleAt) {
+            const titleFade = Math.min(1, (elapsed - areaIntroTitleAt) / 0.35, areaIntroTime / 0.35);
             ctx.textAlign = 'center';
             ctx.globalAlpha = titleFade;
             ctx.fillStyle = '#f2eee5';
             ctx.font = 'bold 22px ui-monospace, monospace';
-            ctx.fillText('The Maw', W / 2, H / 2 + 7);
+            ctx.fillText(areaTitle, W / 2, H / 2 + 7);
             ctx.globalAlpha = 1;
           }
         } else if (ended) {
