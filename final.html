@@ -143,6 +143,22 @@
       const BOSS_HEALTH_PER_DEPTH = 4;    // extra hits added to the boss each time you go deeper
       const GATE_X = 462;                 // the barrier that locks the boss arena
       const pit = { x: 790, w: 72 };      // the hole in the floor beyond the boss arena
+      const PLAYER_MAX_HEALTH = 300;      // TESTING: raised from 100. Set back to 100 for the normal difficulty.
+
+      // Creature palette (shared by the regular enemies and the bosses)
+      const PAL = {
+        shadow: '#682637', body: '#bd4555', light: '#ed7c7d', glow: '#f13c46', bone: '#f1d8ce',
+        dark: '#291b2a', deep: '#8e3546', maroon: '#531e31', mid: '#9d354a'
+      };
+
+      // Boss roster. Each floor picks one at random, never the same one as the floor before.
+      //   health = multiplier on the boss health, walk = walking speed, lunge = lunge speed,
+      //   rest = seconds between attacks
+      const BOSSES = [
+        { id: 'warden', name: 'The Warden', size: 2.2, health: 1.0, walk: 0.38, lunge: 2.2, rest: 2.2 },
+        { id: 'gorger', name: 'The Gorger', size: 2.1, health: 0.9, walk: 0.5, lunge: 2.7, rest: 1.9 },
+        { id: 'choir', name: 'The Hollow Choir', size: 2.3, health: 1.1, walk: 0.3, lunge: 1.8, rest: 1.7 }
+      ];
 
       const keys = new Set();
       const touch = new Set();
@@ -222,6 +238,8 @@
       let areaIntroTitleAt = 2.6;
       let areaTitle = 'The Maw';
       let depth = 1;
+      let bossName = 'The Warden';
+      let lastBossIndex = -1;
       let section = 1;
       let area = 'tunnel';
       let worldWidth = TUNNEL_WORLD;
@@ -254,11 +272,22 @@
         }));
       }
 
+      function pickBoss() {
+        let index;
+        do {
+          index = Math.floor(Math.random() * BOSSES.length);
+        } while (index === lastBossIndex && BOSSES.length > 1);
+        lastBossIndex = index;
+        return BOSSES[index];
+      }
+
       function createBoss() {
-        const maxHealth = BOSS_BASE_HEALTH + (depth - 1) * BOSS_HEALTH_PER_DEPTH;
+        const def = pickBoss();
+        const maxHealth = Math.round((BOSS_BASE_HEALTH + (depth - 1) * BOSS_HEALTH_PER_DEPTH) * def.health);
         return [{
           x: 340, min: 40, max: GATE_X - 36, home: 340,
-          dir: -1, face: -1, variant: 2, size: 2.4, boss: true,
+          dir: -1, face: -1, variant: 2, size: def.size, boss: true,
+          bossId: def.id, name: def.name, walk: def.walk, lunge: def.lunge, restTime: def.rest,
           attackTime: 0, attackDuration: 0.8, attackCooldown: 1.5,
           health: maxHealth, maxHealth, hitTime: 0, damage: 30, alive: true
         }];
@@ -266,7 +295,7 @@
 
       function areaLabel() {
         return area === 'boss'
-          ? `The Maw · Depth ${depth} · Warden`
+          ? `The Maw · Depth ${depth} · ${bossName}`
           : `The Maw · Depth ${depth} · Tunnel ${section}/${TUNNELS_PER_DEPTH}`;
       }
 
@@ -284,6 +313,7 @@
         worldWidth = isBoss ? BOSS_WORLD : TUNNEL_WORLD;
         platforms = isBoss ? [] : tunnelPlatforms;
         enemies = isBoss ? createBoss() : createEnemies();
+        if (isBoss) bossName = enemies[0].name;
         bossCleared = false;
         gateLift = 0;
         camera = 0;
@@ -301,8 +331,9 @@
       function reset() {
         gameStarted = false;
         titleScreen.hidden = false;
-        player = { x: 228, y: -42, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: 100, hurt: 0, onGround: false, hasWeapon: false };
+        player = { x: 228, y: -42, w: 15, h: 28, vx: 0, vy: 0, face: 1, health: PLAYER_MAX_HEALTH, hurt: 0, onGround: false, hasWeapon: false };
         depth = 1;
+        lastBossIndex = -1;
         section = 1;
         area = 'tunnel';
         worldWidth = TUNNEL_WORLD;
@@ -541,13 +572,13 @@
             if (Math.abs(dx) < 170) inCombat = true;
             if (enemy.attackTime > 0) {
               const progress = 1 - enemy.attackTime / enemy.attackDuration;
-              if (progress > 0.45) enemy.x += enemy.face * 2.2;
+              if (progress > 0.45) enemy.x += enemy.face * enemy.lunge;
             } else {
               enemy.face = Math.sign(dx) || enemy.face;
-              enemy.x += enemy.face * 0.38;
+              enemy.x += enemy.face * enemy.walk;
               if (enemy.attackCooldown <= 0 && Math.abs(dx) < 140 && sameLevel) {
                 enemy.attackTime = enemy.attackDuration;
-                enemy.attackCooldown = 2.2;
+                enemy.attackCooldown = enemy.restTime;
               }
             }
             enemy.x = Math.max(enemy.min, Math.min(enemy.max, enemy.x));
@@ -587,7 +618,7 @@
         if (area === 'boss') {
           if (!bossCleared && enemies.every((e) => !e.alive)) {
             bossCleared = true;
-            ui.message.innerHTML = '<strong>The Warden falls.</strong> A passage opens ahead.';
+            ui.message.innerHTML = `<strong>${bossName} falls.</strong> A passage opens ahead.`;
             messageTime = 3.5;
           }
           if (bossCleared) {
@@ -600,14 +631,14 @@
           }
         }
 
-        if (!inCombat) player.health = Math.min(100, player.health + 8 * dt);
+        if (!inCombat) player.health = Math.min(PLAYER_MAX_HEALTH, player.health + 8 * (PLAYER_MAX_HEALTH / 100) * dt);
         updateCamera(dt);
         if (!ended && area === 'tunnel' && player.x >= worldWidth - 100) {
           changeArea(() => {
             section += 1;
             loadArea();
             if (area === 'boss') {
-              showAreaTitle('The Warden', 2.4, 0.3);
+              showAreaTitle(bossName, 2.4, 0.3);
               messageTime = 2.5;
               ui.message.innerHTML = '<strong>Something enormous waits.</strong> Defeat it to move on.';
             } else {
@@ -706,8 +737,9 @@
 
       function updateHud() {
         const health = Math.round(player.health);
+        ui.health.setAttribute('aria-valuemax', String(PLAYER_MAX_HEALTH));
         ui.health.setAttribute('aria-valuenow', String(health));
-        ui.healthFill.style.width = `${health}%`;
+        ui.healthFill.style.width = `${Math.max(0, Math.min(100, health / PLAYER_MAX_HEALTH * 100))}%`;
       }
 
       function rect(x, y, w, h, color) {
@@ -1014,7 +1046,7 @@
         ctx.textAlign = 'center';
         ctx.fillStyle = '#e6c6a1';
         ctx.font = '8px ui-monospace, monospace';
-        ctx.fillText('THE WARDEN', W / 2, by - 5);
+        ctx.fillText(boss.name.toUpperCase(), W / 2, by - 5);
       }
 
       function drawIntroBone(time) {
@@ -1088,11 +1120,7 @@
         const attackProgress = enemy.attackTime > 0 ? 1 - enemy.attackTime / (enemy.attackDuration || 0.52) : 0;
         const strike = enemy.attackTime > 0 ? Math.sin(Math.min(1, attackProgress * 1.2) * Math.PI) : 0;
         const sway = Math.sin(phase) * 2;
-        const shadow = enemy.boss ? '#4a1a38' : '#682637';
-        const body = enemy.boss ? '#8c3b6b' : '#bd4555';
-        const light = enemy.boss ? '#d17aa0' : '#ed7c7d';
-        const glow = enemy.boss ? '#ffd166' : '#f13c46';
-        const bone = '#f1d8ce';
+        const { shadow, body, light, glow, bone } = PAL;
 
         ctx.save();
         if (enemy.hitTime > 0) ctx.globalAlpha = 0.45;
@@ -1100,7 +1128,9 @@
         ctx.scale(enemy.face * size, size);
         const p = (px, py, w, h, color) => rect(px, py, w, h, color);
 
-        if (enemy.variant === 0) {
+        if (enemy.boss) {
+          drawBossSprite(enemy.bossId, p, { gait, sway, strike });
+        } else if (enemy.variant === 0) {
           p(-8, -24, 15, 13, shadow);
           p(-7, -27, 11, 12, body);
           p(-5, -28, 8, 4, light);
@@ -1196,6 +1226,134 @@
         }
 
         ctx.restore();
+      }
+
+      // Boss artwork. Origin is the feet, facing right, same palette as the other creatures.
+      function drawBossSprite(id, p, f) {
+        const { shadow, body, light, glow, bone, dark, deep } = PAL;
+        const r = Math.round;
+        const g = r(f.gait);
+        const sw = r(f.sway);
+        const k = f.strike;
+        const eye = (x, y) => { p(x, y, 3, 3, bone); p(x + 1, y + 1, 1, 2, dark); };
+
+        if (id === 'warden') {
+          // A hunched hulk with a sunken, many-eyed head and arms that drag along the floor.
+          p(-17, -31, 6, 12, shadow);
+          p(-19, -20, 6, 12, shadow);
+          p(-21, -9, 3, 9, bone);
+          p(-17, -8, 3, 8, bone);
+          p(-9, -10 + g, 8, 10, shadow);
+          p(3, -10 - g, 8, 10, body);
+          p(-12, -3, 11, 3, glow);
+          p(2, -3, 11, 3, glow);
+          p(-15, -36, 30, 14, shadow);
+          p(-13, -40, 18, 6, body);
+          p(-12, -30, 26, 20, body);
+          p(-6, -28, 16, 14, light);
+          p(-4, -26, 12, 2, bone);
+          p(-4, -22, 12, 2, bone);
+          p(-3, -18, 10, 2, bone);
+          p(-16, -44, 3, 7, bone);
+          p(-20, -41, 3, 7, bone);
+          p(-23, -36, 3, 6, bone);
+          p(5, -37, 11, 10, shadow);
+          p(6, -40, 9, 8, body);
+          p(7, -42, 7, 3, light);
+          eye(7, -39);
+          eye(12, -39);
+          eye(9, -35);
+          p(7, -31, 8, 3, dark);
+          p(7, -31, 2, 2, bone);
+          p(10, -31, 2, 2, bone);
+          p(13, -31, 2, 2, bone);
+          p(9, -48, 2, 7, bone);
+          p(13, -46, 2, 6, bone);
+          p(9, -32, 7, 12, body);
+          p(10 + r(k * 7) + sw, -22 + r(k * 2), 6, 12, light);
+          p(11 + r(k * 13) + sw, -11 + r(k * 6), 7, 6, body);
+          p(14 + r(k * 16) + sw, -6 + r(k * 8), 3, 7, bone);
+          p(18 + r(k * 17) + sw, -6 + r(k * 8), 3, 7, bone);
+          p(22 + r(k * 18) + sw, -5 + r(k * 8), 3, 6, bone);
+        } else if (id === 'gorger') {
+          // A squat mass of muscle that is mostly mouth, with a cluster of eyes on top.
+          p(-14, -9 + g, 7, 9, shadow);
+          p(-5, -9 - g, 7, 9, body);
+          p(4, -9 + g, 7, 9, shadow);
+          p(11, -9 - g, 6, 9, body);
+          p(-16, -3, 9, 3, glow);
+          p(-7, -3, 9, 3, glow);
+          p(2, -3, 9, 3, glow);
+          p(9, -3, 9, 3, glow);
+          p(-18, -28, 36, 22, shadow);
+          p(-16, -33, 32, 24, body);
+          p(-14, -35, 20, 5, light);
+          p(-14, -41, 3, 8, bone);
+          p(-8, -43, 3, 9, bone);
+          p(-2, -41, 3, 8, bone);
+          eye(-12, -31);
+          eye(-7, -33);
+          eye(-2, -31);
+          eye(-10, -25);
+          eye(-5, -26);
+          const jaw = r(k * 7);
+          p(1, -27, 17, 3, deep);
+          p(3, -24, 15, 13 + jaw, dark);
+          p(4, -24, 2, 5, bone);
+          p(8, -24, 2, 6, bone);
+          p(12, -24, 2, 5, bone);
+          p(16, -24, 2, 4, bone);
+          p(2, -11 + jaw, 17, 5, shadow);
+          p(5, -14 + jaw, 2, 4, bone);
+          p(9, -15 + jaw, 2, 5, bone);
+          p(13, -14 + jaw, 2, 4, bone);
+          p(6, -13 + jaw, 8, 2, glow);
+        } else {
+          // A tall, many-armed thing with a long skull for a face and a jaw that hangs open.
+          for (let i = 0; i < 3; i++) {
+            const y = -35 + i * 7;
+            p(-18 - i, y + sw, 8, 3, shadow);
+            p(-24 - i, y + 3 + sw, 3, 9, shadow);
+            p(-25 - i, y + 11 + sw, 2, 4, bone);
+          }
+          p(-9, -16 + g, 6, 16, shadow);
+          p(3, -16 - g, 6, 16, body);
+          p(-12, -3, 10, 3, glow);
+          p(1, -3, 10, 3, glow);
+          p(-12, -38, 24, 24, shadow);
+          p(-10, -40, 20, 24, body);
+          p(-6, -36, 13, 17, light);
+          p(-5, -34, 11, 2, bone);
+          p(-5, -30, 11, 2, bone);
+          p(-5, -26, 11, 2, bone);
+          p(-4, -22, 9, 2, bone);
+          p(-13, -36, 3, 4, bone);
+          p(-14, -30, 3, 4, bone);
+          p(-13, -24, 3, 4, bone);
+          const drop = r(k * 4 + Math.abs(sw) * 0.5);
+          p(-3, -52, 13, 11, bone);
+          p(-1, -48, 4, 5, dark);
+          p(5, -48, 4, 5, dark);
+          p(0, -46, 2, 2, glow);
+          p(6, -46, 2, 2, glow);
+          p(3, -44, 2, 3, dark);
+          p(-2, -56, 2, 4, bone);
+          p(2, -58, 2, 6, bone);
+          p(6, -56, 2, 4, bone);
+          p(-1, -41, 9, 2, dark);
+          p(1, -41, 1, 2, bone);
+          p(4, -41, 1, 2, bone);
+          p(7, -41, 1, 2, bone);
+          p(0, -40 + drop, 8, 3, bone);
+          for (let i = 0; i < 3; i++) {
+            const y = -35 + i * 7;
+            const reach = r(k * (6 + i * 4));
+            p(10, y, 7, 3, body);
+            p(16 + reach, y + sw + r(k * i), 7, 3, light);
+            p(22 + reach + r(k * 2), y + 1 + r(k * (2 + i)), 4, 3, body);
+            p(26 + reach + r(k * 3), y + r(k * (3 + i)), 3, 4, bone);
+          }
+        }
       }
 
       function drawPlayer(time) {
