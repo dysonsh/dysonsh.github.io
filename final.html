@@ -224,6 +224,8 @@
           face: index % 2 ? -1 : 1,
           variant: index % 3,
           attackTime: 0,
+          health: [2, 2, 3][index % 3],
+          hitTime: 0,
           attackCooldown: index * 0.22,
           alive: true
         }));
