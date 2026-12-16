@@ -123,7 +123,7 @@
       <div class="guide-item"><b>Move</b><span class="key">A</span> <span class="key">D</span> or <span class="key">←</span> <span class="key">→</span></div>
       <div class="guide-item"><b>Sprint</b><span class="key">Shift</span> or hold <span class="key">RUN</span></div>
       <div class="guide-item"><b>Jump</b><span class="key">W</span>, <span class="key">↑</span>, or <span class="key">Space</span></div>
-      <div class="guide-item"><b>Fight</b><span class="key">J</span> or <span class="key">X</span> — face a creature and strike</div>
+      <div class="guide-item"><b>Fight</b><span class="key">Enter</span> — face a creature and strike</div>
     </div>
   </main>
 
@@ -275,10 +275,16 @@
           const dx = enemy.x - (player.x + player.w / 2);
           const enemyFloor = enemy.platform === undefined ? FLOOR : platforms[enemy.platform].y;
           const verticalOverlap = player.y + player.h > enemyFloor - 30 && player.y < enemyFloor;
-          if (Math.abs(dx) < 34 && Math.sign(dx || player.face) === player.face && verticalOverlap) {
-            enemy.alive = false;
-            hit = true;
-          }
+        if (Math.abs(dx) < 46 && Math.sign(dx || player.face) === player.face && verticalOverlap) {
+  enemy.health -= 1;
+  if (enemy.health <= 0) {
+    enemy.alive = false;
+    hit = true;
+  } else {
+    enemy.hitTime = 0.2;
+    enemy.x = Math.max(enemy.min, Math.min(enemy.max, enemy.x + player.face * 8));
+  }
+}
         }
         if (hit) {
           ui.message.innerHTML = '<strong>Clear path.</strong> Keep exploring.';
@@ -342,7 +348,7 @@
         }
 
         if (isDown('jump', 'w', 'arrowup', ' ')) jump();
-        if (isDown('attack', 'j', 'x')) attack();
+        if (isDown('attack', 'enter')) attack();
         attackTime = Math.max(0, attackTime - dt);
         player.hurt = Math.max(0, player.hurt - dt);
         messageTime = Math.max(0, messageTime - dt);
@@ -366,7 +372,7 @@
           } else {
             enemy.face = enemy.dir;
           }
-          if (enemy.attackTime <= 0) enemy.x += enemy.dir * 0.42;
+          if (enemy.attackTime <= 0) enemy.x += enemy.dir * 0.3;
           if (enemy.x < enemy.min || enemy.x > enemy.max) enemy.dir *= -1;
           const overlapsEnemy = player.x < enemy.x + 13 && player.x + player.w > enemy.x - 13
             && player.y < enemyFloor && player.y + player.h > enemyFloor - 30;
@@ -811,6 +817,7 @@
         const bone = '#f1d8ce';
 
         ctx.save();
+        if (enemy.hitTime > 0) ctx.globalAlpha = 0.45;
         ctx.translate(x, floor + bob + strike * 2);
         ctx.scale(enemy.face, 1);
         const p = (px, py, w, h, color) => rect(px, py, w, h, color);
@@ -1122,10 +1129,10 @@
       window.addEventListener('keydown', (event) => {
         if (!gameStarted) return;
         const key = keyName(event);
-        if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(key)) event.preventDefault();
+        if (['arrowleft', 'arrowright', 'arrowup', ' ', 'enter'].includes(key)) event.preventDefault();
         keys.add(key);
         if (key === ' ' || key === 'w' || key === 'arrowup') jump();
-        if (key === 'j' || key === 'x') attack();
+        if (key === 'enter') attack();
       });
       window.addEventListener('keyup', (event) => keys.delete(keyName(event)));
       window.addEventListener('blur', () => keys.clear());
